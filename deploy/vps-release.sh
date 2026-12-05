@@ -16,6 +16,14 @@ compose=(docker compose --env-file "$env_file" -f "$compose_file")
 if [[ "$component" == backend ]]; then
   export BACKEND_IMAGE="ghcr.io/deepakprakashpillai/stockbot-backend:sha-$revision"
   "${compose[@]}" pull api
+  # The profiled runtime shares the backend schema. Stop it using its bounded
+  # shutdown path before any schema change, and leave it stopped after release.
+  "${compose[@]}" --profile live-trials stop -t 12 live-runtime
+  live_writers=$("${compose[@]}" --profile live-trials ps -q live-runtime)
+  if [[ -n "$live_writers" ]]; then
+    echo 'StockBOT live-runtime is still running. Backend release halted.' >&2
+    exit 1
+  fi
   # Let an active task finish before replacing the worker. New requests are paused.
   "${compose[@]}" stop api
   "${compose[@]}" stop -t 600 worker

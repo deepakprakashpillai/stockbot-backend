@@ -22,6 +22,8 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
+    tmpfs:
+      - /app/data/credentials
     volumes:
       - ./data:/app/data
       - ./app:/app/app
@@ -37,11 +39,33 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    tmpfs:
+      - /app/data/credentials
     volumes:
       - ./data:/app/data
       - ./app:/app/app
       - ./migrations:/app/migrations
       - ./scripts:/app/scripts
+
+  live-runtime:
+    profiles: ["live-trials"]
+    build: .
+    command: ["python", "-m", "app.cli.supervise_live_runtime"]
+    stop_grace_period: 12s
+    environment:
+      STOCKBOT_ENV: development
+      DATABASE_URL: postgresql+psycopg://stockbot:stockbot@postgres:5432/stockbot
+      LIVE_DATA_ENABLED: "false"
+      LIVE_TRIALS_ENABLED: "false"
+      LIVE_PAPER_ENABLED: "false"
+      UPSTOX_TOKEN_FILE: /run/secrets/upstox-token.json
+    volumes:
+      - type: bind
+        source: ${STOCKBOT_UPSTOX_TOKEN_PATH:-./data/credentials/upstox-token.json}
+        target: /run/secrets/upstox-token.json
+        read_only: true
+        bind:
+          create_host_path: false
 
   postgres:
     image: postgres:17-alpine

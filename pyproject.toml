@@ -9,6 +9,7 @@ dependencies = [
     "celery[redis]>=5.5,<6",
     "fastapi>=0.115,<1",
     "httpx>=0.28.1",
+    "protobuf>=6.33.5,<8",
     "psycopg[binary]>=3.2,<4",
     "pyarrow>=25.0.1",
     "pydantic-settings>=2.10,<3",
@@ -17,6 +18,7 @@ dependencies = [
     "sqlalchemy>=2.0,<3",
     "tqdm>=4.70.0",
     "uvicorn[standard]>=0.34,<1",
+    "websockets>=17.0.1,<18",
     "xlsxwriter>=3.2,<4",
 ]
 
@@ -48,7 +50,12 @@ fail_under = 85
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-exclude = ["build_algorithm_questions_clean.py", "build_trading_partner_questionnaire.py"]
+exclude = [
+    "build_algorithm_questions_clean.py",
+    "build_trading_partner_questionnaire.py",
+    "app/infrastructure/live/upstox/proto/MarketDataFeed_pb2.py",
+    "app/infrastructure/live/upstox/proto/MarketDataFeed_pb2.pyi",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -61,7 +68,12 @@ disallow_untyped_defs = true
 no_implicit_optional = true
 warn_return_any = true
 warn_unused_ignores = true
+exclude = ["app/infrastructure/live/upstox/proto/MarketDataFeed_pb2\\.pyi?$"]
 
 [[tool.mypy.overrides]]
 module = ["celery", "xlsxwriter"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["google.protobuf.*"]
 ignore_missing_imports = true

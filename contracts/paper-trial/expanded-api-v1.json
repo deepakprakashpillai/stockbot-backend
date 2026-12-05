@@ -1,0 +1,4440 @@
+{
+  "components": {
+    "schemas": {
+      "BasketRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/IntentAction"
+          },
+          "attempt_number": {
+            "default": 1,
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Attempt Number",
+            "type": "integer"
+          },
+          "basket": {
+            "$ref": "#/components/schemas/OptionBasket"
+          },
+          "entry_acceptance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryAcceptance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At"
+          }
+        },
+        "required": [
+          "id",
+          "position_id",
+          "action",
+          "basket"
+        ],
+        "title": "BasketRequest",
+        "type": "object"
+      },
+      "EntryAcceptance": {
+        "additionalProperties": false,
+        "description": "Explicit final-price limits pinned by the strategy's executable policy.",
+        "properties": {
+          "flag_maximum_loss_above_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flag Maximum Loss Above Inr"
+          },
+          "kind": {
+            "enum": [
+              "CREDIT",
+              "DEBIT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "maximum_debit_points": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Debit Points"
+          },
+          "maximum_loss_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Loss Inr"
+          },
+          "minimum_credit_points": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Credit Points"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "EntryAcceptance",
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "request_id"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "ExpandedParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "configuration": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "title": "Configuration",
+            "type": "string"
+          },
+          "index": {
+            "$ref": "#/components/schemas/OptionIndex"
+          },
+          "model": {
+            "$ref": "#/components/schemas/OptionModel"
+          },
+          "shadow": {
+            "default": false,
+            "title": "Shadow",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model",
+          "index",
+          "configuration"
+        ],
+        "title": "ExpandedParameters",
+        "type": "object"
+      },
+      "HistoricalBaseline": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Baseline Version",
+            "type": "string"
+          },
+          "basket_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Basket Hash",
+            "type": "string"
+          },
+          "entry_cash_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Entry Cash Points"
+          },
+          "entry_day": {
+            "format": "date",
+            "title": "Entry Day",
+            "type": "string"
+          },
+          "exit_cost_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Cost Points"
+          },
+          "expiry": {
+            "format": "date",
+            "title": "Expiry",
+            "type": "string"
+          },
+          "net_pnl_inr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Net Pnl Inr"
+          },
+          "policy_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Policy Hash",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "source_reference": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Source Reference",
+            "type": "string"
+          },
+          "source_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "spot": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spot"
+          },
+          "timing": {
+            "const": "COMPLETED_CANDLE_CAUSAL",
+            "title": "Timing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position_id",
+          "entry_day",
+          "expiry",
+          "basket_hash",
+          "policy_hash",
+          "baseline_version",
+          "source_reference",
+          "source_sha256",
+          "timing",
+          "entry_cash_points",
+          "exit_cost_points",
+          "net_pnl_inr"
+        ],
+        "title": "HistoricalBaseline",
+        "type": "object"
+      },
+      "IntentAction": {
+        "enum": [
+          "ENTRY",
+          "EXIT"
+        ],
+        "title": "IntentAction",
+        "type": "string"
+      },
+      "OptionAssessmentBody": {
+        "additionalProperties": false,
+        "properties": {
+          "baselines": {
+            "items": {
+              "$ref": "#/components/schemas/HistoricalBaseline"
+            },
+            "maxItems": 100,
+            "title": "Baselines",
+            "type": "array"
+          },
+          "trial_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Trial Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trial_ids"
+        ],
+        "title": "OptionAssessmentBody",
+        "type": "object"
+      },
+      "OptionAssessmentReport": {
+        "properties": {
+          "assessment": {
+            "additionalProperties": true,
+            "title": "Assessment",
+            "type": "object"
+          },
+          "trials": {
+            "items": {
+              "$ref": "#/components/schemas/OptionTrialSummary"
+            },
+            "title": "Trials",
+            "type": "array"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trials",
+          "assessment"
+        ],
+        "title": "OptionAssessmentReport",
+        "type": "object"
+      },
+      "OptionAuditPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after_sequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After Sequence"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_after_sequence"
+        ],
+        "title": "OptionAuditPage",
+        "type": "object"
+      },
+      "OptionBasket": {
+        "additionalProperties": false,
+        "properties": {
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/OptionLeg"
+            },
+            "title": "Legs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "legs"
+        ],
+        "title": "OptionBasket",
+        "type": "object"
+      },
+      "OptionClosedResult": {
+        "properties": {
+          "closing_cash": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Closing Cash",
+            "type": "string"
+          },
+          "entry_at": {
+            "format": "date-time",
+            "title": "Entry At",
+            "type": "string"
+          },
+          "entry_cash": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Entry Cash",
+            "type": "string"
+          },
+          "entry_source_sequence": {
+            "title": "Entry Source Sequence",
+            "type": "integer"
+          },
+          "exit_source_sequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Source Sequence"
+          },
+          "fees": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fees",
+            "type": "string"
+          },
+          "gross": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Gross",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "QUOTE_EXIT",
+              "OFFICIAL_SETTLEMENT"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net",
+            "type": "string"
+          },
+          "official_evidence": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Official Evidence"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "realized_at": {
+            "format": "date-time",
+            "title": "Realized At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position_id",
+          "method",
+          "entry_at",
+          "realized_at",
+          "entry_cash",
+          "closing_cash",
+          "fees",
+          "gross",
+          "net",
+          "entry_source_sequence",
+          "exit_source_sequence",
+          "official_evidence"
+        ],
+        "title": "OptionClosedResult",
+        "type": "object"
+      },
+      "OptionCommandBody": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "START",
+              "FLATTEN",
+              "PAUSE",
+              "RESUME",
+              "STOP"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "expected_revision",
+          "reason"
+        ],
+        "title": "OptionCommandBody",
+        "type": "object"
+      },
+      "OptionCommandReceipt": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "command_id": {
+            "format": "uuid",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "filled": {
+            "const": false,
+            "default": false,
+            "title": "Filled",
+            "type": "boolean"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trial_id": {
+            "format": "uuid",
+            "title": "Trial Id",
+            "type": "string"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial_id",
+          "command_id",
+          "action",
+          "status"
+        ],
+        "title": "OptionCommandReceipt",
+        "type": "object"
+      },
+      "OptionComparisonBody": {
+        "additionalProperties": false,
+        "properties": {
+          "from_day": {
+            "format": "date",
+            "title": "From Day",
+            "type": "string"
+          },
+          "group_by": {
+            "default": "DAY",
+            "enum": [
+              "DAY",
+              "ISO_WEEK"
+            ],
+            "title": "Group By",
+            "type": "string"
+          },
+          "to_day": {
+            "format": "date",
+            "title": "To Day",
+            "type": "string"
+          },
+          "trial_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 2,
+            "title": "Trial Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trial_ids",
+          "from_day",
+          "to_day"
+        ],
+        "title": "OptionComparisonBody",
+        "type": "object"
+      },
+      "OptionComparisonItem": {
+        "properties": {
+          "account_initialized": {
+            "title": "Account Initialized",
+            "type": "boolean"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/OptionPeriodBucket"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
+          "checkpoint_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoint At"
+          },
+          "current_position_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Position Status"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/OptionPeriodAmounts"
+          },
+          "trial": {
+            "$ref": "#/components/schemas/OptionTrialSummary"
+          }
+        },
+        "required": [
+          "trial",
+          "checkpoint_at",
+          "current_position_status",
+          "account_initialized",
+          "totals",
+          "buckets"
+        ],
+        "title": "OptionComparisonItem",
+        "type": "object"
+      },
+      "OptionComparisonReport": {
+        "properties": {
+          "aggregation_basis": {
+            "const": "SELECTED_UNIQUE_PRIMARY_TRIALS_ONLY",
+            "default": "SELECTED_UNIQUE_PRIMARY_TRIALS_ONLY",
+            "title": "Aggregation Basis",
+            "type": "string"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "counted_trial": {
+            "const": false,
+            "default": false,
+            "title": "Counted Trial",
+            "type": "boolean"
+          },
+          "currency": {
+            "const": "INR",
+            "default": "INR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "equity": {
+            "title": "Equity",
+            "type": "null"
+          },
+          "exposure_basis": {
+            "const": "CURRENT_CHECKPOINT_CONTRACT_UNITS",
+            "default": "CURRENT_CHECKPOINT_CONTRACT_UNITS",
+            "title": "Exposure Basis",
+            "type": "string"
+          },
+          "fixture_only": {
+            "title": "Fixture Only",
+            "type": "boolean"
+          },
+          "from_day": {
+            "format": "date",
+            "title": "From Day",
+            "type": "string"
+          },
+          "group_by": {
+            "enum": [
+              "DAY",
+              "ISO_WEEK"
+            ],
+            "title": "Group By",
+            "type": "string"
+          },
+          "historical_comparison_status": {
+            "const": "NOT_EVALUATED_NO_MATCHED_BASELINE",
+            "default": "NOT_EVALUATED_NO_MATCHED_BASELINE",
+            "title": "Historical Comparison Status",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OptionComparisonItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "model6_with_hedge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionPeriodAmounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model6_without_hedge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionPeriodAmounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "primary_open_exposure": {
+            "items": {
+              "$ref": "#/components/schemas/OptionOpenExposure"
+            },
+            "title": "Primary Open Exposure",
+            "type": "array"
+          },
+          "primary_totals": {
+            "$ref": "#/components/schemas/OptionPeriodAmounts"
+          },
+          "selected_primary_hedge_count": {
+            "title": "Selected Primary Hedge Count",
+            "type": "integer"
+          },
+          "to_day": {
+            "format": "date",
+            "title": "To Day",
+            "type": "string"
+          },
+          "unrealized_net": {
+            "title": "Unrealized Net",
+            "type": "null"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "from_day",
+          "to_day",
+          "group_by",
+          "fixture_only",
+          "items",
+          "primary_totals",
+          "model6_without_hedge",
+          "model6_with_hedge",
+          "selected_primary_hedge_count",
+          "primary_open_exposure"
+        ],
+        "title": "OptionComparisonReport",
+        "type": "object"
+      },
+      "OptionCycleAction": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "skip_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Reason"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "attempt",
+          "skip_reason"
+        ],
+        "title": "OptionCycleAction",
+        "type": "object"
+      },
+      "OptionDecisionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "OptionDecisionPage",
+        "type": "object"
+      },
+      "OptionDraftCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm_version_id": {
+            "format": "uuid",
+            "title": "Algorithm Version Id",
+            "type": "string"
+          },
+          "calendar_policy_id": {
+            "format": "uuid",
+            "title": "Calendar Policy Id",
+            "type": "string"
+          },
+          "expiry": {
+            "format": "date",
+            "title": "Expiry",
+            "type": "string"
+          },
+          "feature_policy_id": {
+            "format": "uuid",
+            "title": "Feature Policy Id",
+            "type": "string"
+          },
+          "instrument_manifest_id": {
+            "format": "uuid",
+            "title": "Instrument Manifest Id",
+            "type": "string"
+          },
+          "paper_policy_id": {
+            "format": "uuid",
+            "title": "Paper Policy Id",
+            "type": "string"
+          },
+          "preparation_id": {
+            "format": "uuid",
+            "title": "Preparation Id",
+            "type": "string"
+          },
+          "starting_capital": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,18}|(?=[\\d.]{1,29}0*$)\\d{0,18}\\.\\d{0,10}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Starting Capital"
+          }
+        },
+        "required": [
+          "algorithm_version_id",
+          "preparation_id",
+          "expiry",
+          "feature_policy_id",
+          "calendar_policy_id",
+          "instrument_manifest_id",
+          "paper_policy_id",
+          "starting_capital"
+        ],
+        "title": "OptionDraftCreate",
+        "type": "object"
+      },
+      "OptionDraftReceipt": {
+        "properties": {
+          "definition_hash": {
+            "title": "Definition Hash",
+            "type": "string"
+          },
+          "fixture_only": {
+            "const": false,
+            "default": false,
+            "title": "Fixture Only",
+            "type": "boolean"
+          },
+          "identity_hash": {
+            "title": "Identity Hash",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "shadow": {
+            "title": "Shadow",
+            "type": "boolean"
+          },
+          "started": {
+            "const": false,
+            "default": false,
+            "title": "Started",
+            "type": "boolean"
+          },
+          "state": {
+            "const": "CREATED",
+            "title": "State",
+            "type": "string"
+          },
+          "trial_id": {
+            "format": "uuid",
+            "title": "Trial Id",
+            "type": "string"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial_id",
+          "state",
+          "revision",
+          "definition_hash",
+          "identity_hash",
+          "shadow"
+        ],
+        "title": "OptionDraftReceipt",
+        "type": "object"
+      },
+      "OptionFeedStatus": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "checkpoint_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoint At"
+          },
+          "connection_generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Generation"
+          },
+          "execution_qualification_evaluated": {
+            "const": false,
+            "default": false,
+            "title": "Execution Qualification Evaluated",
+            "type": "boolean"
+          },
+          "freshness_window_ms": {
+            "const": 2000,
+            "default": 2000,
+            "title": "Freshness Window Ms",
+            "type": "integer"
+          },
+          "last_scoped_update_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scoped Update At"
+          },
+          "last_scoped_update_sequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scoped Update Sequence"
+          },
+          "recovery_blocked": {
+            "title": "Recovery Blocked",
+            "type": "boolean"
+          },
+          "runtime_lease_valid": {
+            "title": "Runtime Lease Valid",
+            "type": "boolean"
+          },
+          "scoped_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scoped Keys",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "WAITING",
+              "UNKNOWN_SCOPE",
+              "RECEIVING",
+              "STALE",
+              "INTERRUPTED",
+              "RECOVERING",
+              "ENDED",
+              "CLOCK_INVALID"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stream_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stream Id"
+          },
+          "trial": {
+            "$ref": "#/components/schemas/OptionTrialSummary"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial",
+          "as_of",
+          "stream_id",
+          "status",
+          "runtime_lease_valid",
+          "checkpoint_at",
+          "last_scoped_update_at",
+          "last_scoped_update_sequence",
+          "connection_generation",
+          "recovery_blocked",
+          "scoped_keys"
+        ],
+        "title": "OptionFeedStatus",
+        "type": "object"
+      },
+      "OptionFinancialReport": {
+        "properties": {
+          "account_initialized": {
+            "title": "Account Initialized",
+            "type": "boolean"
+          },
+          "cash": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash"
+          },
+          "checkpoint_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoint At"
+          },
+          "currency": {
+            "const": "INR",
+            "default": "INR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "equity": {
+            "title": "Equity",
+            "type": "null"
+          },
+          "fills": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Fills",
+            "type": "array"
+          },
+          "held_entry_cash": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Held Entry Cash",
+            "type": "string"
+          },
+          "ledger": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Ledger",
+            "type": "array"
+          },
+          "official_settlement_count": {
+            "title": "Official Settlement Count",
+            "type": "integer"
+          },
+          "positions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "quote_closed_count": {
+            "title": "Quote Closed Count",
+            "type": "integer"
+          },
+          "realized_fees": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Fees",
+            "type": "string"
+          },
+          "realized_gross": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Gross",
+            "type": "string"
+          },
+          "realized_net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Net",
+            "type": "string"
+          },
+          "reconciliation": {
+            "enum": [
+              "MATCHED",
+              "NOT_STARTED"
+            ],
+            "title": "Reconciliation",
+            "type": "string"
+          },
+          "settlements": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Settlements",
+            "type": "array"
+          },
+          "starting_capital": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Starting Capital",
+            "type": "string"
+          },
+          "trial": {
+            "$ref": "#/components/schemas/OptionTrialSummary"
+          },
+          "unrealized_net": {
+            "title": "Unrealized Net",
+            "type": "null"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial",
+          "checkpoint_at",
+          "account_initialized",
+          "reconciliation",
+          "starting_capital",
+          "cash",
+          "realized_gross",
+          "realized_fees",
+          "realized_net",
+          "held_entry_cash",
+          "quote_closed_count",
+          "official_settlement_count",
+          "fills",
+          "positions",
+          "settlements",
+          "ledger"
+        ],
+        "title": "OptionFinancialReport",
+        "type": "object"
+      },
+      "OptionIndex": {
+        "enum": [
+          "NIFTY",
+          "SENSEX",
+          "BANKNIFTY"
+        ],
+        "title": "OptionIndex",
+        "type": "string"
+      },
+      "OptionLatestDecision": {
+        "properties": {
+          "available_at": {
+            "format": "date-time",
+            "title": "Available At",
+            "type": "string"
+          },
+          "code_digest": {
+            "title": "Code Digest",
+            "type": "string"
+          },
+          "feature_references": {
+            "additionalProperties": true,
+            "title": "Feature References",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_references": {
+            "additionalProperties": true,
+            "title": "Input References",
+            "type": "object"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "outputs": {
+            "additionalProperties": true,
+            "title": "Outputs",
+            "type": "object"
+          },
+          "policy_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Digest"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "source_sequence": {
+            "title": "Source Sequence",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_sequence",
+          "ordinal",
+          "available_at",
+          "type",
+          "reasons",
+          "outputs",
+          "input_references",
+          "feature_references",
+          "code_digest",
+          "policy_digest"
+        ],
+        "title": "OptionLatestDecision",
+        "type": "object"
+      },
+      "OptionLeg": {
+        "additionalProperties": false,
+        "description": "An entry-side leg pinned to one immutable contract-master observation.",
+        "properties": {
+          "expiry": {
+            "format": "date",
+            "title": "Expiry",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 250,
+            "minLength": 3,
+            "title": "Key",
+            "type": "string"
+          },
+          "lot_size": {
+            "exclusiveMinimum": 0.0,
+            "title": "Lot Size",
+            "type": "integer"
+          },
+          "option_type": {
+            "pattern": "^(CE|PE)$",
+            "title": "Option Type",
+            "type": "string"
+          },
+          "side": {
+            "pattern": "^(BUY|SELL)$",
+            "title": "Side",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "format": "uuid",
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "strike": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Strike",
+            "type": "string"
+          },
+          "tick_size": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tick Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "key",
+          "expiry",
+          "strike",
+          "option_type",
+          "side",
+          "lot_size",
+          "tick_size"
+        ],
+        "title": "OptionLeg",
+        "type": "object"
+      },
+      "OptionMeasurementReport": {
+        "properties": {
+          "checkpoint_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoint At"
+          },
+          "from_day": {
+            "format": "date",
+            "title": "From Day",
+            "type": "string"
+          },
+          "measurement": {
+            "additionalProperties": true,
+            "title": "Measurement",
+            "type": "object"
+          },
+          "to_day": {
+            "format": "date",
+            "title": "To Day",
+            "type": "string"
+          },
+          "trial": {
+            "$ref": "#/components/schemas/OptionTrialSummary"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial",
+          "checkpoint_at",
+          "from_day",
+          "to_day",
+          "measurement"
+        ],
+        "title": "OptionMeasurementReport",
+        "type": "object"
+      },
+      "OptionModel": {
+        "enum": [
+          "MODEL2",
+          "MODEL4",
+          "MODEL5",
+          "MODEL6",
+          "MONTHLY_HEDGE"
+        ],
+        "title": "OptionModel",
+        "type": "string"
+      },
+      "OptionOpenExposure": {
+        "properties": {
+          "buy_units": {
+            "title": "Buy Units",
+            "type": "integer"
+          },
+          "expiry": {
+            "format": "date",
+            "title": "Expiry",
+            "type": "string"
+          },
+          "index": {
+            "$ref": "#/components/schemas/OptionIndex"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "net_units": {
+            "title": "Net Units",
+            "type": "integer"
+          },
+          "option_type": {
+            "title": "Option Type",
+            "type": "string"
+          },
+          "sell_units": {
+            "title": "Sell Units",
+            "type": "integer"
+          },
+          "strike": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Strike",
+            "type": "string"
+          },
+          "trial_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Trial Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "index",
+          "key",
+          "expiry",
+          "option_type",
+          "strike",
+          "buy_units",
+          "sell_units",
+          "net_units",
+          "trial_ids"
+        ],
+        "title": "OptionOpenExposure",
+        "type": "object"
+      },
+      "OptionPeriodAmounts": {
+        "properties": {
+          "cash_flow": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cash Flow",
+            "type": "string"
+          },
+          "entry_cash_flow": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Entry Cash Flow",
+            "type": "string"
+          },
+          "official_settlement_count": {
+            "title": "Official Settlement Count",
+            "type": "integer"
+          },
+          "quote_closed_count": {
+            "title": "Quote Closed Count",
+            "type": "integer"
+          },
+          "realized_fees": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Fees",
+            "type": "string"
+          },
+          "realized_gross": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Gross",
+            "type": "string"
+          },
+          "realized_net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Net",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cash_flow",
+          "entry_cash_flow",
+          "realized_gross",
+          "realized_fees",
+          "realized_net",
+          "quote_closed_count",
+          "official_settlement_count"
+        ],
+        "title": "OptionPeriodAmounts",
+        "type": "object"
+      },
+      "OptionPeriodBucket": {
+        "properties": {
+          "bucket_start": {
+            "format": "date",
+            "title": "Bucket Start",
+            "type": "string"
+          },
+          "cash_flow": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cash Flow",
+            "type": "string"
+          },
+          "entry_cash_flow": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Entry Cash Flow",
+            "type": "string"
+          },
+          "included_from_day": {
+            "format": "date",
+            "title": "Included From Day",
+            "type": "string"
+          },
+          "included_to_day": {
+            "format": "date",
+            "title": "Included To Day",
+            "type": "string"
+          },
+          "official_settlement_count": {
+            "title": "Official Settlement Count",
+            "type": "integer"
+          },
+          "quote_closed_count": {
+            "title": "Quote Closed Count",
+            "type": "integer"
+          },
+          "realized_fees": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Fees",
+            "type": "string"
+          },
+          "realized_gross": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Gross",
+            "type": "string"
+          },
+          "realized_net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Net",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cash_flow",
+          "entry_cash_flow",
+          "realized_gross",
+          "realized_fees",
+          "realized_net",
+          "quote_closed_count",
+          "official_settlement_count",
+          "bucket_start",
+          "included_from_day",
+          "included_to_day"
+        ],
+        "title": "OptionPeriodBucket",
+        "type": "object"
+      },
+      "OptionPeriodReport": {
+        "properties": {
+          "account_initialized": {
+            "title": "Account Initialized",
+            "type": "boolean"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/OptionPeriodBucket"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
+          "checkpoint_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoint At"
+          },
+          "closed_trades": {
+            "items": {
+              "$ref": "#/components/schemas/OptionClosedResult"
+            },
+            "title": "Closed Trades",
+            "type": "array"
+          },
+          "currency": {
+            "const": "INR",
+            "default": "INR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "current_position_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Position Status"
+          },
+          "from_day": {
+            "format": "date",
+            "title": "From Day",
+            "type": "string"
+          },
+          "group_by": {
+            "enum": [
+              "DAY",
+              "ISO_WEEK"
+            ],
+            "title": "Group By",
+            "type": "string"
+          },
+          "realization_basis": {
+            "const": "QUOTE_EXIT_OR_OFFICIAL_APPLICATION",
+            "default": "QUOTE_EXIT_OR_OFFICIAL_APPLICATION",
+            "title": "Realization Basis",
+            "type": "string"
+          },
+          "reconciliation": {
+            "enum": [
+              "MATCHED",
+              "NOT_STARTED"
+            ],
+            "title": "Reconciliation",
+            "type": "string"
+          },
+          "report_kind": {
+            "enum": [
+              "DATE_RANGE",
+              "EXPIRY_CYCLE"
+            ],
+            "title": "Report Kind",
+            "type": "string"
+          },
+          "to_day": {
+            "format": "date",
+            "title": "To Day",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/OptionPeriodAmounts"
+          },
+          "trial": {
+            "$ref": "#/components/schemas/OptionTrialSummary"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial",
+          "checkpoint_at",
+          "report_kind",
+          "from_day",
+          "to_day",
+          "group_by",
+          "account_initialized",
+          "reconciliation",
+          "current_position_status",
+          "totals",
+          "buckets",
+          "closed_trades"
+        ],
+        "title": "OptionPeriodReport",
+        "type": "object"
+      },
+      "OptionPosition": {
+        "additionalProperties": false,
+        "description": "Current position projection; fills/accounting remain the executor's responsibility.",
+        "properties": {
+          "basket": {
+            "$ref": "#/components/schemas/OptionBasket"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PositionStatus"
+          }
+        },
+        "required": [
+          "id",
+          "basket",
+          "status"
+        ],
+        "title": "OptionPosition",
+        "type": "object"
+      },
+      "OptionPreflightBody": {
+        "additionalProperties": false,
+        "properties": {
+          "configuration": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "title": "Configuration",
+            "type": "string"
+          },
+          "expiry": {
+            "format": "date",
+            "title": "Expiry",
+            "type": "string"
+          },
+          "model": {
+            "$ref": "#/components/schemas/OptionModel"
+          },
+          "preparation_id": {
+            "format": "uuid",
+            "title": "Preparation Id",
+            "type": "string"
+          },
+          "shadow": {
+            "default": false,
+            "title": "Shadow",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "preparation_id",
+          "model",
+          "configuration",
+          "expiry"
+        ],
+        "title": "OptionPreflightBody",
+        "type": "object"
+      },
+      "OptionPreflightResult": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "can_create": {
+            "const": false,
+            "default": false,
+            "title": "Can Create",
+            "type": "boolean"
+          },
+          "can_start": {
+            "const": false,
+            "default": false,
+            "title": "Can Start",
+            "type": "boolean"
+          },
+          "execution_qualification_evaluated": {
+            "const": false,
+            "default": false,
+            "title": "Execution Qualification Evaluated",
+            "type": "boolean"
+          },
+          "existing_cycle_trial_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Cycle Trial Id"
+          },
+          "next_entry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Entry At"
+          },
+          "preparation_current": {
+            "title": "Preparation Current",
+            "type": "boolean"
+          },
+          "preparation_day": {
+            "format": "date",
+            "title": "Preparation Day",
+            "type": "string"
+          },
+          "preparation_hash": {
+            "title": "Preparation Hash",
+            "type": "string"
+          },
+          "preparation_id": {
+            "format": "uuid",
+            "title": "Preparation Id",
+            "type": "string"
+          },
+          "scheduled_actions": {
+            "items": {
+              "$ref": "#/components/schemas/OptionScheduledAction"
+            },
+            "title": "Scheduled Actions",
+            "type": "array"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/StrategyScope"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/OptionSetup"
+          },
+          "unresolved_trial_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unresolved Trial Id"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "scope",
+          "setup",
+          "preparation_id",
+          "preparation_hash",
+          "preparation_day",
+          "preparation_current",
+          "scheduled_actions",
+          "next_entry_at",
+          "existing_cycle_trial_id",
+          "unresolved_trial_id",
+          "blockers"
+        ],
+        "title": "OptionPreflightResult",
+        "type": "object"
+      },
+      "OptionPreparationPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "day",
+          "items"
+        ],
+        "title": "OptionPreparationPage",
+        "type": "object"
+      },
+      "OptionScheduleStatus": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/OptionCycleAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "availability": {
+            "enum": [
+              "AVAILABLE",
+              "UNAVAILABLE"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "basis": {
+            "const": "PINNED_CALENDAR",
+            "default": "PINNED_CALENDAR",
+            "title": "Basis",
+            "type": "string"
+          },
+          "calendar_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Hash"
+          },
+          "execution_qualification_evaluated": {
+            "const": false,
+            "default": false,
+            "title": "Execution Qualification Evaluated",
+            "type": "boolean"
+          },
+          "next_calendar_action_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Calendar Action At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "timers": {
+            "items": {
+              "$ref": "#/components/schemas/OptionStatusTimer"
+            },
+            "title": "Timers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "calendar_hash",
+          "availability",
+          "reason",
+          "actions",
+          "next_calendar_action_at",
+          "timers"
+        ],
+        "title": "OptionScheduleStatus",
+        "type": "object"
+      },
+      "OptionScheduledAction": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "skip_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Reason"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "attempt",
+          "skip_reason"
+        ],
+        "title": "OptionScheduledAction",
+        "type": "object"
+      },
+      "OptionSetup": {
+        "properties": {
+          "adapter_registered": {
+            "title": "Adapter Registered",
+            "type": "boolean"
+          },
+          "adapter_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Version"
+          },
+          "artifact_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artifact Hash"
+          },
+          "code_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Version"
+          },
+          "configurations": {
+            "items": {
+              "$ref": "#/components/schemas/OptionSetupConfiguration"
+            },
+            "title": "Configurations",
+            "type": "array"
+          },
+          "index": {
+            "$ref": "#/components/schemas/OptionIndex"
+          },
+          "model": {
+            "$ref": "#/components/schemas/OptionModel"
+          },
+          "pending_decisions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pending Decisions",
+            "type": "array"
+          },
+          "policy_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Hash"
+          },
+          "policy_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Version"
+          },
+          "public_start_supported": {
+            "default": false,
+            "title": "Public Start Supported",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model",
+          "index",
+          "adapter_registered",
+          "code_version",
+          "adapter_version",
+          "policy_version",
+          "policy_hash",
+          "artifact_hash",
+          "configurations",
+          "pending_decisions"
+        ],
+        "title": "OptionSetup",
+        "type": "object"
+      },
+      "OptionSetupConfiguration": {
+        "properties": {
+          "configuration": {
+            "title": "Configuration",
+            "type": "string"
+          },
+          "shadow_required": {
+            "title": "Shadow Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "configuration",
+          "shadow_required"
+        ],
+        "title": "OptionSetupConfiguration",
+        "type": "object"
+      },
+      "OptionSetupPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OptionSetup"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "OptionSetupPage",
+        "type": "object"
+      },
+      "OptionStatusPanel": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/OptionTrialDetail"
+          },
+          "feed": {
+            "$ref": "#/components/schemas/OptionFeedStatus"
+          },
+          "latest_decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionLatestDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/OptionScheduleStatus"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "detail",
+          "feed",
+          "latest_decision",
+          "schedule"
+        ],
+        "title": "OptionStatusPanel",
+        "type": "object"
+      },
+      "OptionStatusTimer": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "lifecycle_enabled": {
+            "title": "Lifecycle Enabled",
+            "type": "boolean"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "overdue",
+          "lifecycle_enabled"
+        ],
+        "title": "OptionStatusTimer",
+        "type": "object"
+      },
+      "OptionTrialDetail": {
+        "properties": {
+          "binding": {
+            "$ref": "#/components/schemas/StrategyBinding"
+          },
+          "checkpoint_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoint At"
+          },
+          "entry_deadline_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Deadline At"
+          },
+          "execution_status": {
+            "enum": [
+              "WAITING",
+              "ENTRY_PENDING",
+              "OPEN",
+              "EXIT_PENDING",
+              "AWAITING_SETTLEMENT",
+              "UNRESOLVED",
+              "SKIPPED",
+              "CLOSED"
+            ],
+            "title": "Execution Status",
+            "type": "string"
+          },
+          "latest_flatten_result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Flatten Result"
+          },
+          "operator_flatten": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator Flatten"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "outstanding_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BasketRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending_activation_or_retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Activation Or Retry At"
+          },
+          "pending_flatten_command_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Flatten Command Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionPosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recovery_blocked": {
+            "title": "Recovery Blocked",
+            "type": "boolean"
+          },
+          "trial": {
+            "$ref": "#/components/schemas/OptionTrialSummary"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial",
+          "binding",
+          "checkpoint_at",
+          "position",
+          "execution_status",
+          "outcome",
+          "recovery_blocked",
+          "outstanding_request",
+          "pending_activation_or_retry_at",
+          "entry_deadline_at",
+          "pending_flatten_command_id",
+          "latest_flatten_result",
+          "operator_flatten"
+        ],
+        "title": "OptionTrialDetail",
+        "type": "object"
+      },
+      "OptionTrialPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OptionTrialSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After Id"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_after_id"
+        ],
+        "title": "OptionTrialPage",
+        "type": "object"
+      },
+      "OptionTrialSummary": {
+        "properties": {
+          "counted_trial": {
+            "const": false,
+            "default": false,
+            "title": "Counted Trial",
+            "type": "boolean"
+          },
+          "definition_hash": {
+            "title": "Definition Hash",
+            "type": "string"
+          },
+          "fixture_only": {
+            "title": "Fixture Only",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/StrategyScope"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "trial_id": {
+            "format": "uuid",
+            "title": "Trial Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial_id",
+          "scope",
+          "fixture_only",
+          "state",
+          "reason",
+          "revision",
+          "sequence",
+          "definition_hash"
+        ],
+        "title": "OptionTrialSummary",
+        "type": "object"
+      },
+      "OptionVersionCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "title": "Name",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/ExpandedParameters"
+          }
+        },
+        "required": [
+          "name",
+          "parameters"
+        ],
+        "title": "OptionVersionCreate",
+        "type": "object"
+      },
+      "OptionVersionView": {
+        "properties": {
+          "code_version": {
+            "title": "Code Version",
+            "type": "string"
+          },
+          "fixture_only": {
+            "const": false,
+            "default": false,
+            "title": "Fixture Only",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "identity": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Identity",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/ExpandedParameters"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          },
+          "version_number": {
+            "title": "Version Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version_number",
+          "name",
+          "parameters",
+          "code_version",
+          "identity"
+        ],
+        "title": "OptionVersionView",
+        "type": "object"
+      },
+      "PositionStatus": {
+        "enum": [
+          "OPEN",
+          "AWAITING_SETTLEMENT",
+          "UNRESOLVED"
+        ],
+        "title": "PositionStatus",
+        "type": "string"
+      },
+      "StrategyBinding": {
+        "additionalProperties": false,
+        "properties": {
+          "adapter_version": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "title": "Adapter Version",
+            "type": "string"
+          },
+          "artifact_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Artifact Hash",
+            "type": "string"
+          },
+          "code_version": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "title": "Code Version",
+            "type": "string"
+          },
+          "fixture_only": {
+            "title": "Fixture Only",
+            "type": "boolean"
+          },
+          "parameter_version_id": {
+            "format": "uuid",
+            "title": "Parameter Version Id",
+            "type": "string"
+          },
+          "policy_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Policy Hash",
+            "type": "string"
+          },
+          "policy_version": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "title": "Policy Version",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/StrategyScope"
+          },
+          "state_schema": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "title": "State Schema",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "parameter_version_id",
+          "code_version",
+          "adapter_version",
+          "state_schema",
+          "policy_version",
+          "policy_hash",
+          "artifact_hash",
+          "fixture_only"
+        ],
+        "title": "StrategyBinding",
+        "type": "object"
+      },
+      "StrategyScope": {
+        "additionalProperties": false,
+        "properties": {
+          "configuration": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "title": "Configuration",
+            "type": "string"
+          },
+          "expiry": {
+            "format": "date",
+            "title": "Expiry",
+            "type": "string"
+          },
+          "index": {
+            "$ref": "#/components/schemas/OptionIndex"
+          },
+          "model": {
+            "$ref": "#/components/schemas/OptionModel"
+          },
+          "owner": {
+            "maxLength": 250,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "title": "Owner",
+            "type": "string"
+          },
+          "shadow": {
+            "title": "Shadow",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "owner",
+          "model",
+          "index",
+          "configuration",
+          "expiry",
+          "shadow"
+        ],
+        "title": "StrategyScope",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "LocalSessionCookie": {
+        "in": "cookie",
+        "name": "stockbot_session",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "description": "Saved expanded sessions only. Queued commands are not fills. Includes scoped feed observations and reconciled current paper accounts. Creation produces approved-policy drafts only. START is queued and revalidated against the committed capture. Per-trial date/ISO-week/expiry reports and bounded daily CSV are available. Selected-session primary/shadow and Model 6/hedge summaries are descriptive only; Journal measurement and exact-scope execution assessment accept declared aligned baselines without conferring counted live-trial acceptance.",
+    "title": "StockBOT expanded paper inspection and controls",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/option-trials": {
+      "get": {
+        "operationId": "trials_api_v1_option_trials_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OptionModel"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "index",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OptionIndex"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Index"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shadow",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shadow"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expiry",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expiry"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionTrialPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Trials",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      },
+      "post": {
+        "operationId": "create_draft_api_v1_option_trials_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "\\S",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionDraftCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionDraftReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Create Draft",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/preflight": {
+      "post": {
+        "operationId": "preflight_api_v1_option_trials_preflight_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionPreflightBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionPreflightResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Preflight",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/preparations": {
+      "get": {
+        "operationId": "preparations_api_v1_option_trials_preparations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionPreparationPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Preparations",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/reports/assessment": {
+      "post": {
+        "operationId": "assessment_report_api_v1_option_trials_reports_assessment_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionAssessmentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionAssessmentReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Assessment Report",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/reports/compare": {
+      "post": {
+        "operationId": "comparison_report_api_v1_option_trials_reports_compare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionComparisonBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionComparisonReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Comparison Report",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/setups": {
+      "get": {
+        "operationId": "setups_api_v1_option_trials_setups_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "index",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OptionIndex"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Index"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetupPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Setups",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/versions": {
+      "post": {
+        "operationId": "create_version_api_v1_option_trials_versions_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "\\S",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionVersionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionVersionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Create Version",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/versions/{version_id}": {
+      "get": {
+        "operationId": "get_version_api_v1_option_trials_versions__version_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionVersionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Get Version",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}": {
+      "get": {
+        "operationId": "detail_api_v1_option_trials__trial_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionTrialDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Detail",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/audit.csv": {
+      "get": {
+        "operationId": "daily_csv_api_v1_option_trials__trial_id__audit_csv_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_rows",
+            "required": false,
+            "schema": {
+              "default": 50000,
+              "maximum": 50000,
+              "minimum": 1,
+              "title": "Max Rows",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Daily Csv",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/commands": {
+      "post": {
+        "operationId": "command_api_v1_option_trials__trial_id__commands_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "\\S",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionCommandBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionCommandReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Command",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/commands/{command_id}": {
+      "get": {
+        "operationId": "command_status_api_v1_option_trials__trial_id__commands__command_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Command Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionCommandReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Command Status",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/decisions": {
+      "get": {
+        "operationId": "decisions_api_v1_option_trials__trial_id__decisions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_sequence",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "After Sequence",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_ordinal",
+            "required": false,
+            "schema": {
+              "default": -1,
+              "minimum": -1,
+              "title": "After Ordinal",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionDecisionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Decisions",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/events": {
+      "get": {
+        "operationId": "events_api_v1_option_trials__trial_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_sequence",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "After Sequence",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionAuditPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Events",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/feed": {
+      "get": {
+        "operationId": "feed_status_api_v1_option_trials__trial_id__feed_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionFeedStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Feed Status",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/report": {
+      "get": {
+        "operationId": "financial_report_api_v1_option_trials__trial_id__report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionFinancialReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Financial Report",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/report/expiry": {
+      "get": {
+        "operationId": "expiry_report_api_v1_option_trials__trial_id__report_expiry_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group_by",
+            "required": false,
+            "schema": {
+              "default": "DAY",
+              "enum": [
+                "DAY",
+                "ISO_WEEK"
+              ],
+              "title": "Group By",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionPeriodReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Expiry Report",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/report/measurement": {
+      "get": {
+        "operationId": "measurement_report_api_v1_option_trials__trial_id__report_measurement_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To Day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionMeasurementReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Measurement Report",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/report/period": {
+      "get": {
+        "operationId": "period_report_api_v1_option_trials__trial_id__report_period_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group_by",
+            "required": false,
+            "schema": {
+              "default": "DAY",
+              "enum": [
+                "DAY",
+                "ISO_WEEK"
+              ],
+              "title": "Group By",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionPeriodReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Period Report",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/status": {
+      "get": {
+        "operationId": "status_panel_api_v1_option_trials__trial_id__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionStatusPanel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Status Panel",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "LocalSessionCookie": []
+    }
+  ]
+}

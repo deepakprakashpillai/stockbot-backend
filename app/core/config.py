@@ -39,6 +39,25 @@ class Settings(BaseSettings):
     dependency_timeout_seconds: PositiveFloat = 1.0
     dataset_sync_validation_max_bytes: PositiveInt = 5 * 1024 * 1024
     dataset_upload_max_bytes: PositiveInt = 250 * 1024 * 1024
+    live_data_enabled: bool = False
+    live_trials_enabled: bool = False
+    live_paper_enabled: bool = False
+    upstox_token_file: Path | None = Field(default=None, repr=False, exclude=True)
+    live_provider: Literal["upstox"] = "upstox"
+    live_provider_read_timeout_seconds: float = Field(default=10, gt=0, le=60)
+    live_provider_open_timeout_seconds: float = Field(default=15, gt=0, le=60)
+    live_provider_max_packet_bytes: int = Field(default=1024 * 1024, ge=1, le=1024 * 1024)
+    live_max_instruments: int = Field(default=32, ge=1, le=32)
+    option_max_instruments: int = Field(default=32, ge=1, le=1500)
+    live_metadata_max_age_seconds: PositiveInt = 86_400
+
+    @model_validator(mode="after")
+    def validate_live_flags(self) -> Settings:
+        if self.live_trials_enabled and not self.live_data_enabled:
+            raise ValueError("LIVE_TRIALS_ENABLED requires LIVE_DATA_ENABLED.")
+        if self.live_paper_enabled and not self.live_trials_enabled:
+            raise ValueError("LIVE_PAPER_ENABLED requires LIVE_TRIALS_ENABLED.")
+        return self
 
     @model_validator(mode="after")
     def validate_production_connections(self) -> Settings:

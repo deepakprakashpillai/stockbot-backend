@@ -61,7 +61,7 @@ def schema_hash(definition: AlgorithmDefinition = BULL_CALL_SPREAD) -> str:
     return sha256(content.encode()).hexdigest()
 
 
-def sync_registry(session: Session) -> int:
+def sync_registry(session: Session, *, commit: bool = True) -> int:
     from app.core.config import get_settings
     from app.domain.algorithms import MODEL2
 
@@ -163,7 +163,10 @@ def sync_registry(session: Session) -> int:
                 session.flush()
                 existing.append(version)
                 changed += 1
-    session.commit()
+    if commit:
+        session.commit()
+    else:
+        session.flush()
     return changed
 
 

@@ -51,6 +51,10 @@ def is_public_request(path: str, method: str) -> bool:
 
 
 def rate_limit_policy(path: str, method: str, settings: Settings) -> tuple[str, int] | None:
+    if method == "POST" and path.startswith(
+        ("/api/v1/live-trials", "/api/v1/live-algorithms", "/api/v1/option-trials")
+    ):
+        return "live_command", settings.security_command_limit
     if method == "POST" and path == "/api/v1/auth/session":
         return "login", settings.security_login_limit
     if method == "POST" and (

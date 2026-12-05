@@ -1,3 +1,7 @@
+from app.db.models import live as live
+from app.db.models import option_market as option_market
+from app.db.models import option_settlement as option_settlement
+from app.db.models import option_strategy as option_strategy
 from app.db.models.algorithms import Algorithm, AlgorithmVersion
 from app.db.models.backtests import (
     BacktestExportJob,

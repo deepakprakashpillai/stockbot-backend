@@ -1,0 +1,117 @@
+{
+  "at": "2026-11-26T17:16:50.894893+00:00",
+  "code_state_sha256": "f14c357fdb024e78a947364169370a2e1b6b21b5dd422635db96904c5180ae0e",
+  "code_unchanged_during_verification": true,
+  "counted_live_trial_assessed": false,
+  "database_tests": {
+    "failed": 0,
+    "passed": 1402,
+    "report_status": "AVAILABLE",
+    "skipped": 0
+  },
+  "deployment_performed": false,
+  "engineering_verified": true,
+  "external_acceptance": [
+    "ACTUAL_AUTHORIZED_SOURCE_FEED_BSE",
+    "SUSTAINED_FULL_RUNTIME_LOAD",
+    "RETENTION_AND_AUTHORIZED_NOTIFICATION_OPERATION",
+    "FRONTEND_JOURNEY",
+    "PARTNER_D01_D06_AND_MEASUREMENT_POLICY",
+    "TWELVE_COMPLETED_TRADES_PER_MODEL_INDEX"
+  ],
+  "frozen_evidence": {
+    "historical_public_hashes_verified": 50,
+    "source_hashes_verified": 9,
+    "specification_sha256": "8a24ce295bc1bcd49589275a394b2325707e9d223ab889c2cfdd6608a147754b"
+  },
+  "local_engineering_verified": true,
+  "local_tests": {
+    "failed": 0,
+    "passed": 1304,
+    "report_status": "AVAILABLE",
+    "skipped": 98
+  },
+  "real_orders": false,
+  "scenarios": [
+    {
+      "database_verified": true,
+      "local_verified": true,
+      "name": "identity_and_admission"
+    },
+    {
+      "database_verified": true,
+      "local_verified": true,
+      "name": "nifty_models_and_payoffs"
+    },
+    {
+      "database_verified": true,
+      "local_verified": true,
+      "name": "calendar_inputs_and_scaling"
+    },
+    {
+      "database_verified": true,
+      "local_verified": true,
+      "name": "atomic_baskets_depth_recheck_retry"
+    },
+    {
+      "database_verified": true,
+      "local_verified": true,
+      "name": "settlement_and_recovery"
+    },
+    {
+      "database_verified": true,
+      "local_verified": true,
+      "name": "containment_fencing_and_operator"
+    },
+    {
+      "database_verified": true,
+      "local_verified": true,
+      "name": "authenticated_status_and_accounting"
+    },
+    {
+      "database_verified": true,
+      "local_verified": true,
+      "name": "period_comparison_and_audit"
+    },
+    {
+      "database_verified": true,
+      "local_verified": true,
+      "name": "measurement_and_historical_assessment"
+    },
+    {
+      "database_verified": true,
+      "local_verified": true,
+      "name": "historical_and_contract_compatibility"
+    }
+  ],
+  "status": "ENGINEERING_VERIFIED",
+  "steps": {
+    "format": {
+      "elapsed_ms": 22,
+      "exit_code": 0,
+      "status": "PASSED"
+    },
+    "local_regression": {
+      "elapsed_ms": 17974,
+      "exit_code": 0,
+      "status": "PASSED"
+    },
+    "mypy": {
+      "elapsed_ms": 381,
+      "exit_code": 0,
+      "status": "PASSED"
+    },
+    "postgres": {
+      "backend": "ISOLATED_LOOPBACK_POSTGRES",
+      "elapsed_ms": 92861,
+      "exit_code": 0,
+      "status": "PASSED"
+    },
+    "ruff": {
+      "elapsed_ms": 110,
+      "exit_code": 0,
+      "status": "PASSED"
+    }
+  },
+  "version": "stockbot.expanded-verification.v1"
+}

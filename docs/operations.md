@@ -231,3 +231,83 @@ restored counts matched exactly: 4 datasets, 4 dataset versions, 5 algorithm
 versions, and 4 backtest runs. The isolated database and temporary archive were
 removed after comparison. This proves the PostgreSQL drill procedure; a release
 owner must still include and verify the separate dataset-storage backup.
+
+## Synthetic live trial operation
+
+Use a dedicated migrated test database for the fixture runner and fixture API.
+The fixture preparation command emits a versioned trial definition. Point the
+runner's `STOCKBOT_TEST_DATABASE_URL` and the test API's `DATABASE_URL` at that
+same database. Use the normal API authentication and origin configuration.
+Enable the `LIVE_DATA_ENABLED`, `LIVE_TRIALS_ENABLED` and `LIVE_PAPER_ENABLED`
+feature switches for the fixture API. These commands assume the shell is in the
+backend checkout and the test service is already configured.
+
+```sh
+uv run python -m app.cli.prepare_live_fixture > /tmp/stockbot-fixture-definition.json
+uv run python -m app.cli.supervise_live_runtime --fixture --hold
+```
+
+From another terminal use `python -m app.cli.live_trials` to preflight and create
+the generated definition, then start the returned trial UUID. The CLI reads the
+existing access key from its environment or a hidden prompt. A returned PENDING
+command has been stored. Check the command ID for its APPLIED or REJECTED result.
+Use `report` to inspect simulated cash, fees and valuation validity. Pause or
+stop the trial before using `python -m app.cli.replay_live_trial --trial UUID`
+to compare its current saved stream with a read-only replay.
+
+If Redis authentication is unavailable, send SIGTERM to the live runtime
+**supervisor's service process** using the service manager or its foreground
+terminal. Other platform services can stay up. The supervisor forwards the
+signal and enforces the shutdown deadline. A hung reducer can terminate the
+whole live worker, so other sessions in that process are affected. Recovery
+fences the previous owner, cancels pending simulated intents and keeps positions
+and ledger balances. A restart leaves trials paused. Resume requires explicit gap
+acknowledgement, and continuation with open positions is currently blocked.
+
+The fixture runner uses a synthetic feed and simulated accounts. Backend CI
+runs `python -m scripts.verify_live_redis_outage` on disposable services.
+It logs in with Redis, cuts the API's Redis connection, checks that PostgreSQL
+still records the paper lifecycle, then stops the runtime using SIGTERM. For
+an isolated local run, set `STOCKBOT_TEST_DATABASE_URL` to a migrated test
+database and `STOCKBOT_TEST_REDIS_URL` to the loopback test Redis instance.
+Real provider activation and the remaining failure cases require separate
+acceptance.
+
+### Read-only book measurement
+
+After provider access is confirmed, use the existing market probe with
+`--measure-books`, four explicit option instrument keys and a duration in
+seconds up to 1,500. Set `UPSTOX_TOKEN_FILE` to the staged credential and
+`LIVE_DATA_ENABLED=true` for this command only. Passing `--connect` is required
+to contact Upstox. A `MEASUREMENT_INTERRUPTED` result preserves partial
+aggregates and exits unsuccessfully. Keep the start time and elapsed duration
+with each result to establish which market window was measured.
+
+The report uses one-minute buckets from probe start and local monotonic receipt
+time for gaps between book updates. Initial snapshots and updates carrying only
+last trade are excluded. Spread percentage uses the midpoint as its denominator.
+Quantities are raw units, including zero if present. The probe records aggregate
+diagnostics without placing orders or creating a trial, and its results do not
+measure time from a strategy signal to a qualifying basket.
+
+For the Model 2 observation sample, `python -m scripts.measure_model2_books`
+resolves four exact currently listed option keys using the existing strike math
+and the latest Nifty and India VIX snapshots. The report captures those reference
+inputs and the selected expiry. Add `--expiry YYYY-MM-DD` to require a specific
+listed expiry. Add `--measure --duration 1200` during the chosen open-market
+window to record 20 minutes of book diagnostics. These snapshot-based contract
+choices are for observation. The strategy's qualifying signal and frozen live
+manifest remain separate.
+
+## Live runtime release preparation
+
+Local and VPS Compose include an opt-in `live-trials` profile with all live
+flags false. The runtime uses the backend image and publishes no port. The
+local API and worker see an empty credentials directory over the shared data
+mount. The VPS keeps the token outside the shared market-data volume. Only the
+runtime mounts the selected file. See [VPS preparation](../deploy/README.md).
+
+The backend release handler stops the runtime before migrations and leaves it
+stopped. Once real trial admission is implemented, pause active sessions and
+verify their applied command status before release. If orderly shutdown fails,
+check the recovery evidence before considering a separate manual resume.

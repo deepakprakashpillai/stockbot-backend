@@ -16,7 +16,7 @@ def test_model2_contract_keeps_old_routes_and_optional_response_additions():
     )
     previous = json.loads(archive.read_text())
     current = json.loads((root / "openapi.json").read_text())
-    assert current["info"]["version"] == "0.1.3"
+    assert current["info"]["version"] == "0.2.0"
     assert hashlib.sha256((root / "archive/openapi-0.1.2.json").read_bytes()).hexdigest() == (
         "a00b1ad61c51a3400c9b1a7b02d2d5a65f1bc65d6e4ee214f6c6a87536458ef8"
     )
@@ -35,3 +35,19 @@ def test_model2_contract_keeps_old_routes_and_optional_response_additions():
         "JournalEventListResponse",
     ):
         assert current["components"]["schemas"][name] == previous["components"]["schemas"][name]
+
+
+def test_live_trials_contract_preserves_the_previous_rest_release():
+    root = Path(__file__).resolve().parents[2] / "contracts"
+    archive = root / "archive/openapi-0.1.3.json"
+    assert hashlib.sha256(archive.read_bytes()).hexdigest() == (
+        "f2dacef91821848560cf300ae2bbc88f9095da687bdffb8447a0708cfc73688e"
+    )
+    prior = json.loads(archive.read_bytes())
+    current = json.loads((root / "openapi.json").read_bytes())
+    for path, operations in prior["paths"].items():
+        assert set(operations) <= set(current["paths"][path]), path
+    for name, schema in prior["components"]["schemas"].items():
+        updated = current["components"]["schemas"][name]
+        assert set(updated.get("required", [])) <= set(schema.get("required", [])), name
+        assert set(schema.get("properties", {})) <= set(updated.get("properties", {})), name

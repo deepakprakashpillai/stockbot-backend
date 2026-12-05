@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "OfficialCloseFile": {
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "$ref": "#/$defs/OptionIndex"
+        },
+        "filename": {
+          "maxLength": 250,
+          "minLength": 1,
+          "title": "Filename",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "source_url": {
+          "maxLength": 2000,
+          "minLength": 8,
+          "title": "Source Url",
+          "type": "string"
+        },
+        "value_kind": {
+          "const": "OFFICIAL_UNDERLYING_INDEX_CLOSE",
+          "title": "Value Kind",
+          "type": "string"
+        },
+        "index_field": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Index Field",
+          "type": "string"
+        },
+        "index_value": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Index Value",
+          "type": "string"
+        },
+        "date_field": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Date Field",
+          "type": "string"
+        },
+        "date_format": {
+          "enum": [
+            "%Y-%m-%d",
+            "%d-%m-%Y",
+            "%d-%b-%Y"
+          ],
+          "title": "Date Format",
+          "type": "string"
+        },
+        "close_field": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Close Field",
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "filename",
+        "sha256",
+        "source_url",
+        "value_kind",
+        "index_field",
+        "index_value",
+        "date_field",
+        "date_format",
+        "close_field"
+      ],
+      "title": "OfficialCloseFile",
+      "type": "object"
+    },
+    "OptionIndex": {
+      "enum": [
+        "NIFTY",
+        "SENSEX",
+        "BANKNIFTY"
+      ],
+      "title": "OptionIndex",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": "stockbot.official-close-import.v1",
+      "default": "stockbot.official-close-import.v1",
+      "title": "Version",
+      "type": "string"
+    },
+    "index": {
+      "$ref": "#/$defs/OptionIndex"
+    },
+    "session_date": {
+      "format": "date",
+      "title": "Session Date",
+      "type": "string"
+    },
+    "verified_by": {
+      "maxLength": 250,
+      "minLength": 1,
+      "title": "Verified By",
+      "type": "string"
+    },
+    "review_reference": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Review Reference",
+      "type": "string"
+    },
+    "fixture_only": {
+      "title": "Fixture Only",
+      "type": "boolean"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/OfficialCloseFile"
+      },
+      "maxItems": 42,
+      "minItems": 1,
+      "title": "Files",
+      "type": "array"
+    }
+  },
+  "required": [
+    "index",
+    "session_date",
+    "verified_by",
+    "review_reference",
+    "fixture_only",
+    "files"
+  ],
+  "title": "OfficialCloseManifest",
+  "type": "object"
+}

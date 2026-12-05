@@ -1,0 +1,16 @@
+{
+  "version": "stockbot.expanded-scenario-matrix.v1",
+  "scope": "ENGINEERING_CONTROLLED_INPUTS_NOT_MARKET_ACCEPTANCE",
+  "scenarios": [
+    {"name":"identity_and_admission","local":["tests/live/test_option_strategy.py","tests/live/test_option_admission.py"],"database":["tests/live/test_option_admission_postgres.py","tests/live/test_option_creation_postgres.py"]},
+    {"name":"nifty_models_and_payoffs","local":["tests/live/test_model6_paper.py","tests/live/test_monthly_hedge.py","tests/live/test_expiry_condors.py","tests/live/test_model2_expanded.py"],"database":["tests/live/test_model6_runtime_postgres.py","tests/live/test_expiry_condor_runtime_postgres.py"]},
+    {"name":"calendar_inputs_and_scaling","local":["tests/live/test_option_market_inputs.py","tests/live/test_scaled_options.py","tests/live/test_option_reference_import.py"],"database":["tests/live/test_scaled_runtime_postgres.py","tests/live/test_option_reference_postgres.py","tests/live/test_option_preparation_postgres.py"]},
+    {"name":"atomic_baskets_depth_recheck_retry","local":["tests/live/test_option_execution.py","tests/live/test_option_entry_acceptance.py"],"database":["tests/live/test_option_execution_postgres.py"]},
+    {"name":"settlement_and_recovery","local":["tests/live/test_option_settlement.py","tests/live/test_option_settlement_lifecycle.py"],"database":["tests/live/test_option_settlement_postgres.py","tests/live/test_option_recovery_postgres.py"]},
+    {"name":"containment_fencing_and_operator","local":["tests/live/test_capture_reliability.py","tests/live/test_option_failure_lanes.py","tests/live/test_option_operator.py"],"database":["tests/live/test_option_transaction_failures_postgres.py","tests/live/test_option_operator_postgres.py"]},
+    {"name":"authenticated_status_and_accounting","local":["tests/live/test_option_api.py","tests/live/test_option_status.py","tests/live/test_option_reporting.py"],"database":["tests/live/test_option_api_postgres.py","tests/live/test_option_status_postgres.py","tests/live/test_option_report_postgres.py"]},
+    {"name":"period_comparison_and_audit","local":["tests/live/test_option_period_reporting.py","tests/live/test_option_comparison.py","tests/live/test_option_daily_export.py"],"database":["tests/live/test_option_period_postgres.py","tests/live/test_option_comparison_postgres.py","tests/live/test_option_operator_audit_postgres.py"]},
+    {"name":"measurement_and_historical_assessment","local":["tests/live/test_option_measurement.py","tests/live/test_option_assessment.py","tests/live/test_option_assessment_http.py"],"database":["tests/live/test_option_assessment_postgres.py"]},
+    {"name":"historical_and_contract_compatibility","local":["tests/contracts/test_option_openapi.py","tests/model2/test_contract_compatibility.py"],"database":["tests/live/test_postgres_lifecycle.py","tests/live/test_postgres_ownership.py"]}
+  ]
+}

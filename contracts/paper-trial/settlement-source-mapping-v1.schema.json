@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "OptionIndex": {
+      "enum": [
+        "NIFTY",
+        "SENSEX",
+        "BANKNIFTY"
+      ],
+      "title": "OptionIndex",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "An operator reviews the actual export schema and independent official notice.\n\nNo generic SETTLE/settlement-premium column is trusted merely by its name.\nThis record pins the raw file, exact row mapping and independently checked value.",
+  "properties": {
+    "index": {
+      "$ref": "#/$defs/OptionIndex"
+    },
+    "expiry": {
+      "format": "date",
+      "title": "Expiry",
+      "type": "string"
+    },
+    "index_field": {
+      "title": "Index Field",
+      "type": "string"
+    },
+    "index_value": {
+      "title": "Index Value",
+      "type": "string"
+    },
+    "date_field": {
+      "title": "Date Field",
+      "type": "string"
+    },
+    "date_format": {
+      "enum": [
+        "%Y-%m-%d",
+        "%d-%m-%Y",
+        "%d-%b-%Y"
+      ],
+      "title": "Date Format",
+      "type": "string"
+    },
+    "price_field": {
+      "title": "Price Field",
+      "type": "string"
+    },
+    "value_kind": {
+      "const": "OFFICIAL_UNDERLYING_INDEX_CLOSE",
+      "title": "Value Kind",
+      "type": "string"
+    },
+    "raw_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Raw Sha256",
+      "type": "string"
+    },
+    "notice_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Notice Sha256",
+      "type": "string"
+    },
+    "notice_reference": {
+      "title": "Notice Reference",
+      "type": "string"
+    },
+    "notice_price": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+          "type": "string"
+        }
+      ],
+      "title": "Notice Price"
+    },
+    "verified_by": {
+      "title": "Verified By",
+      "type": "string"
+    }
+  },
+  "required": [
+    "index",
+    "expiry",
+    "index_field",
+    "index_value",
+    "date_field",
+    "date_format",
+    "price_field",
+    "value_kind",
+    "raw_sha256",
+    "notice_sha256",
+    "notice_reference",
+    "notice_price",
+    "verified_by"
+  ],
+  "title": "ReviewedSettlementMapping",
+  "type": "object"
+}

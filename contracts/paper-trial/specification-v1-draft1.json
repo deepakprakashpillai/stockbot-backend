@@ -1,0 +1,522 @@
+{
+  "specification": {
+    "schema_version": "stockbot.index-options-paper-specification.v1",
+    "policy_version": "index-options-paper-v1-draft1",
+    "created_date": "2026-11-24",
+    "status": "FROZEN_REQUIREMENTS_WITH_UNRESOLVED_TRADING_DECISIONS",
+    "activation": {
+      "runtime_registered": false,
+      "counted_trial": false,
+      "partner_approval_recorded": false,
+      "real_orders_allowed": false,
+      "note": "Requirements artifact only; not a LivePolicy admission record or executable strategy. No application path loads this file."
+    },
+    "sources": [
+      {
+        "id": "trial",
+        "workspace_path": "Index Options Models – Live-Market Paper Trial Spec (NIFTY, Sensex, Bank Nifty).pdf",
+        "sha256": "69e5afa7500a2fcc15264b9cc81407354040d80757b0f8674cd303c80bbe41c3"
+      },
+      {
+        "id": "model4",
+        "workspace_path": "Model 4 – Expiry-Day Defined-Risk Strangle (NIFTY) – Candidate Spec v0.2.pdf",
+        "sha256": "a9d6b4706201bbbfc9c73bc3fb4af41647066abae7ce0537dc8d7b38db01f67c"
+      },
+      {
+        "id": "model5",
+        "workspace_path": "Model 5 – Expiry-Day Wide-Wing Strangle (NIFTY) – Candidate Spec v0.1.pdf",
+        "sha256": "a9b341618af85d6f5febdf2148f8e39cead8e79e74585f58478135a9c431d2d5"
+      },
+      {
+        "id": "model6",
+        "workspace_path": "Model 6 – Day-Before-Expiry Wide Put Spread (NIFTY) – Candidate Spec v0.1.pdf",
+        "sha256": "8be123caa1819bea42e8b1fbe3a8adeb3800ba2d0f51ccf0c73537da07e1cd44"
+      },
+      {
+        "id": "engineering",
+        "workspace_path": "StockBOT Engineering Checklist – Reliability and Kill Switches.pdf",
+        "sha256": "9f62279a17e6902c76d24336e3dd0b23eb845aea49584e6779ff8791082f7fc7"
+      },
+      {
+        "id": "model2_original",
+        "workspace_path": "Model 2 – Defined-Risk Overnight Premium Selling (NIFTY) (2).docx",
+        "sha256": "45b5b4ad5b2821011c054f7d1777e75512db08a5fa770dbb336062c058acb5d4"
+      },
+      {
+        "id": "model2_round2",
+        "workspace_path": "docs/partner-review/Model_2_Clarification_Answers_Round_2_Received_2026-11-17.txt",
+        "sha256": "0162c342b255af4fb77dcd1d611ea629b6b2707b333d003e2988e185e5dde628"
+      },
+      {
+        "id": "model2_approved",
+        "workspace_path": "docs/partner-review/Model_2_Approved_Reliability_Answers_Received_2026-11-17.txt",
+        "sha256": "51f2b3668ea3c08b08e43e0e97fbde70df27cc0db24b2d116b6e3636913f06ca"
+      },
+      {
+        "id": "model2_paper",
+        "workspace_path": "docs/partner-review/2026-11-21-model-2-paper-trial-decisions.md",
+        "sha256": "dc13f10d1e53fbcff722e2e2b5acd8e21a47c2aa2ef4d8a0e1a2e1dce414677a"
+      }
+    ],
+    "precedence": {
+      "scope": "NEW_EXPANDED_PAPER_POLICY_ONLY",
+      "explicit_trial_owner_decisions_override_older_conflicts": true,
+      "nonconflicting_model_rules_remain": true,
+      "historical_policy_and_results_unchanged": true,
+      "intra_document_conflicts": "NO_SILENT_DEFAULT; SEE_DECISIONS",
+      "source_refs": [
+        "trial:1,19",
+        "model2_round2",
+        "model2_approved",
+        "model2_paper"
+      ]
+    },
+    "scope": {
+      "mode": "PAPER",
+      "indices": [
+        "NIFTY",
+        "SENSEX",
+        "BANKNIFTY"
+      ],
+      "independent_primary_positions": true,
+      "lots": 1,
+      "metadata": "DAILY_MASTER_PINNED_PER_CONTRACT_EXPIRY",
+      "source_refs": [
+        "trial:1,2,5,14"
+      ]
+    },
+    "indices": {
+      "NIFTY": {
+        "exchange": "NSE",
+        "expiry_family": "WEEKLY",
+        "volatility": "INDIA_VIX",
+        "nominal_strike_step_points": 50
+      },
+      "SENSEX": {
+        "exchange": "BSE",
+        "expiry_family": "WEEKLY",
+        "volatility": "INDIA_VIX",
+        "relative_volatility": "LOG_ONLY",
+        "nominal_strike_step_points": 100
+      },
+      "BANKNIFTY": {
+        "exchange": "NSE",
+        "expiry_family": "MONTHLY",
+        "volatility": "INDIA_VIX * R",
+        "nominal_strike_step_points": 100
+      }
+    },
+    "inputs": {
+      "decision_candle": "LAST_COMPLETED_5_MINUTE_CANDLE",
+      "retry_candle": "NEXT_COMPLETED_5_MINUTE_CANDLE",
+      "vix_fallback_age_strictly_below_seconds": 300,
+      "spot_fallback_age_strictly_below_seconds": 10,
+      "banknifty_ratio": {
+        "formula": "std(BANKNIFTY_DAILY_LOG_RETURNS) / std(NIFTY_DAILY_LOG_RETURNS)",
+        "minimum": "0.8",
+        "maximum": "1.6",
+        "missing_closes_fallback": "1.2",
+        "fallback_flag": "R_DEFAULT",
+        "window": null,
+        "decision": "D02"
+      },
+      "scaled_wing_minimum_steps": 1,
+      "scaled_wing_rounding": "NEAREST_NOMINAL_STEP",
+      "tie_and_substitution_details": null,
+      "rounding_decision": "D03",
+      "source_refs": [
+        "trial:4,7,8,14"
+      ]
+    },
+    "execution": {
+      "connected_required": true,
+      "any_instrument_update_max_age_seconds": 2,
+      "leg_quote_max_age_seconds": 30,
+      "quote_age_status": "PROVISIONAL_PENDING_MEASUREMENT",
+      "timestamp_basis": "SERVER_RECEIPT_TIME",
+      "required_best_side_quantity": "AT_LEAST_ONE_CONTRACT_LOT",
+      "basket_atomic": true,
+      "continuous_recheck_seconds": 1,
+      "invalid_during_recheck": "DISCARD_FIRST_READING_AND_RESTART_FULL_SECOND",
+      "buy_price": "HIGHER_ASK_OF_TWO_READINGS",
+      "sell_price": "LOWER_BID_OF_TWO_READINGS",
+      "entry_window_seconds": 60,
+      "retry_minutes": 5,
+      "entry_signal_count_includes_retry": true,
+      "retry_after_credit_or_maxloss_rejection": false,
+      "exit_window_seconds": null,
+      "exit_alert_after_seconds": 300,
+      "cost_per_leg_round_trip_inr": "100",
+      "extra_percentage_slippage_primary": "0",
+      "midpoint_diagnostics": true,
+      "source_refs": [
+        "trial:7,8",
+        "model2_paper:P06 and 23 November recheck"
+      ]
+    },
+    "models": [
+      {
+        "key": "model2",
+        "primary_configuration": "primary_200",
+        "leg_count": 4,
+        "entry_day": "PREVIOUS_TRADING_DAY_TO_ACTUAL_EXPIRY",
+        "attempts_ist": [
+          "15:20",
+          "15:25"
+        ],
+        "distance_rule": {
+          "basis": "V / 100 / sqrt(252)",
+          "call_sd": "1.0",
+          "put_sd": "1.0"
+        },
+        "nifty_wing_points": 200,
+        "other_index_wing_fraction_of_spot": "0.008",
+        "nifty_minimum_credit_points": "12",
+        "other_index_minimum_credit_fraction_of_spot": null,
+        "exit": {
+          "opening_check_ist": "09:15",
+          "target_closing_cost_multiple": "0.5",
+          "stop_closing_cost_multiple": "2",
+          "time_exit_ist": "14:30",
+          "settlement_fallback": true,
+          "trigger_basis": "MID",
+          "inherited_nifty_filters": "PRESERVE_V1_4_R1_EXCEPT_EXPLICIT_TRIAL_OVERRIDES",
+          "remaining_inheritance_decision": "D05"
+        },
+        "shadows": [
+          {
+            "configuration": "alternative_150",
+            "nifty_wing_points": 150,
+            "other_index_wing_fraction_of_spot": "0.006"
+          }
+        ],
+        "source_refs": [
+          "trial:1,4,7-9",
+          "model2_round2",
+          "model2_approved",
+          "model2_paper"
+        ]
+      },
+      {
+        "key": "model4",
+        "primary_configuration": "primary_150",
+        "leg_count": 4,
+        "entry_day": "ACTUAL_EXPIRY_DAY",
+        "attempts_ist": [
+          "09:20",
+          "09:25"
+        ],
+        "distance_rule": {
+          "basis": "V / 100 / sqrt(252)",
+          "call_sd": "0.5",
+          "put_sd": "0.5"
+        },
+        "nifty_wing_points": 150,
+        "other_index_wing_fraction_of_spot": "0.006",
+        "nifty_minimum_credit_points": "14",
+        "other_index_minimum_credit_fraction_of_spot": "0.00055",
+        "exit": {
+          "target": null,
+          "stop_closing_cost_multiple": "2",
+          "trigger_basis": null,
+          "trigger_basis_decision": "D01",
+          "time_exit": null,
+          "otherwise": "OFFICIAL_SETTLEMENT",
+          "risk_controls_decision": "D04"
+        },
+        "shadows": [
+          {
+            "configuration": "wing_200",
+            "nifty_wing_points": 200,
+            "other_index_wing_fraction_of_spot": "0.008"
+          },
+          {
+            "configuration": "held_to_settlement_counterfactual",
+            "purpose": "COMPARE_STOP_WITHOUT_SECOND_PRIMARY_POSITION"
+          }
+        ],
+        "source_refs": [
+          "trial:4,10",
+          "model4:Rules v0.2"
+        ]
+      },
+      {
+        "key": "model5",
+        "primary_configuration": "5A-v0.2",
+        "leg_count": 4,
+        "entry_day": "ACTUAL_EXPIRY_DAY",
+        "attempts_ist": [
+          "09:20",
+          "09:25"
+        ],
+        "distance_rule": {
+          "basis": "V / 100 / sqrt(252)",
+          "call_sd": "1.0",
+          "put_sd": "1.0",
+          "flat_open_skip_absolute_gap_below": "0.2",
+          "gap_observation_ist": "09:15",
+          "gap_denominator": "OPENING_SPOT * OPENING_ADJUSTED_VIX / 100 / sqrt(252)"
+        },
+        "nifty_wing_points": 500,
+        "other_index_wing_fraction_of_spot": "0.02",
+        "nifty_minimum_credit_points": "10",
+        "other_index_minimum_credit_fraction_of_spot": "0.0004",
+        "exit": {
+          "target": null,
+          "stop": null,
+          "rupee_limit": null,
+          "otherwise": "OFFICIAL_SETTLEMENT"
+        },
+        "shadows": [
+          {
+            "configuration": "5A-original",
+            "flat_open_skip": false
+          },
+          {
+            "configuration": "5A-alt",
+            "call_sd": "1.25",
+            "put_sd": "1.0",
+            "flat_open_skip": false
+          }
+        ],
+        "source_refs": [
+          "trial:1,4,11",
+          "model5:v0.2 configurations and holdout result"
+        ]
+      },
+      {
+        "key": "model6",
+        "primary_configuration": "6A",
+        "leg_count": 2,
+        "entry_day": "PREVIOUS_TRADING_DAY_TO_ACTUAL_EXPIRY",
+        "attempts_ist": [
+          "15:20",
+          "15:25"
+        ],
+        "distance_rule": {
+          "basis": "S * V / 100 * sqrt(calendar_days_to_expiry / 365)",
+          "short_put_moves_below_spot": "1.5"
+        },
+        "nifty_wing_points": 500,
+        "other_index_wing_fraction_of_spot": "0.02",
+        "nifty_minimum_credit_points": "0.5",
+        "other_index_minimum_credit_fraction_of_spot": "0.00002",
+        "exit": {
+          "target": null,
+          "stop": null,
+          "rupee_limit": null,
+          "otherwise": "OFFICIAL_SETTLEMENT"
+        },
+        "shadows": [
+          {
+            "configuration": "6B",
+            "short_put_moves_below_spot": "2.0"
+          }
+        ],
+        "source_refs": [
+          "trial:1,4,12",
+          "model6:Rules v0.1"
+        ]
+      },
+      {
+        "key": "monthly_hedge",
+        "primary_configuration": "6A-H-component",
+        "leg_count": 2,
+        "entry_day": "FIRST_TRADING_DAY_WITHIN_30_CALENDAR_DAYS_TO_MONTHLY_EXPIRY",
+        "attempts_ist": [
+          "15:20",
+          "15:25"
+        ],
+        "distance_rule": {
+          "basis": "S * V / 100 * sqrt(calendar_days_to_monthly_expiry / 365)",
+          "long_put_moves_below_spot": "1.5",
+          "short_put": "BELOW_LONG_PUT_BY_WING"
+        },
+        "nifty_wing_points": 500,
+        "other_index_wing_fraction_of_spot": "0.02",
+        "nifty_minimum_credit_points": null,
+        "other_index_minimum_credit_fraction_of_spot": null,
+        "exit": {
+          "target": null,
+          "stop": null,
+          "otherwise": "OFFICIAL_MONTHLY_SETTLEMENT"
+        },
+        "shadows": [],
+        "source_refs": [
+          "trial:4,5,12",
+          "model6:Optional configuration 6A-H"
+        ]
+      }
+    ],
+    "risk": {
+      "model2_nifty": {
+        "maximum_loss_cap_inr": "12500",
+        "includes_fees": true,
+        "excess_action": "SKIP_MAXLOSS"
+      },
+      "model2_other_indices": {
+        "maximum_loss_cap_enforced": false,
+        "flag_above_inr": "12500",
+        "flag": "MAXLOSS_OVER",
+        "other_filters_decision": "D06"
+      },
+      "model4": {
+        "inherited_limit_scope": null,
+        "decision": "D04"
+      },
+      "model5_model6": {
+        "rupee_limit_skips": false,
+        "rupee_limit_exits": false,
+        "theoretical_maximum_loss_logged": true,
+        "combined_limit_must_not_override": true
+      },
+      "inherited_model2_controls_decision": "D05",
+      "source_refs": [
+        "trial:1,4,9,19",
+        "model4:Rules v0.2 item 8"
+      ]
+    },
+    "recovery": {
+      "new_entry_during_gap": false,
+      "auto_resume_continuously_healthy_seconds": 30,
+      "manual_resume_available": true,
+      "on_resume": "RETRY_DUE_EXITS_WITH_FRESH_QUOTES; GAP_ALONE_IS_NOT_AN_EXIT",
+      "legacy_manual_resume_policy_unchanged": true,
+      "rebuild_from": "POSTGRES_SAVED_SESSION_AND_JOURNAL",
+      "source_refs": [
+        "trial:7,14",
+        "model2_paper:P09,P10"
+      ]
+    },
+    "settlement": {
+      "source": "VERIFIED_OFFICIAL_EXCHANGE_PRICE_AND_EXPIRY_MAPPING",
+      "call_payoff": "max(0, settlement - strike)",
+      "put_payoff": "max(0, strike - settlement)",
+      "credit_position_net_inr": "(entry_credit_points - net_payoff_points) * contract_quantity - charges",
+      "debit_hedge_net_inr": "(net_payoff_points - entry_debit_points) * contract_quantity - charges",
+      "unverified_after_close": "AWAITING_SETTLEMENT_WITH_SEPARATE_PROVISIONAL_VALUE",
+      "unresolved_deadline": "10:00_IST_NEXT_TRADING_DAY",
+      "blocks_scope": "SAME_OWNER_MODEL_INDEX",
+      "manual_resolution": "OFFICIAL_PRICE_SOURCE_OPERATOR_TIMESTAMP_AUDITED",
+      "source_refs": [
+        "trial:13,14"
+      ]
+    },
+    "reporting": {
+      "shadow_records": "OWN_DECISIONS_AND_HYPOTHETICAL_POSITION_RECORDS; NO_PRIMARY_CASH_OR_EXPOSURE",
+      "hedge": "OWN_POSITION; MODEL6_WITH_AND_WITHOUT; COUNT_HEDGE_ONCE_IN_COMBINATIONS",
+      "audit_retention_minimum_years": 3,
+      "daily_csv_export": true,
+      "reports": [
+        "DAILY",
+        "PER_EXPIRY",
+        "WEEKLY",
+        "FEED_MEASUREMENT",
+        "END_OF_TRIAL"
+      ],
+      "rule_change": "NEW_VERSION_AND_RESTART_AFFECTED_MODEL_COUNT",
+      "source_refs": [
+        "trial:11,12,15,16,19"
+      ]
+    },
+    "assessment": {
+      "feed_measurement_trading_days": [
+        5,
+        10
+      ],
+      "trades_per_model_index": 12,
+      "entry_fill_rate_minimum": "0.90",
+      "mean_entry_credit_backtest_ratio_minimum": "0.90",
+      "exit_cost_allowance": "max(10_PERCENT_BACKTEST_EXIT_COST, 2_NIFTY_POINTS_OR_0.00008_OTHER_INDEX_SPOT)",
+      "exits_within_60_seconds_minimum_fraction": "0.90",
+      "all_exits_within_seconds": 300,
+      "mean_paper_minus_backtest_pnl_tolerance_inr": "300",
+      "settlement_matches_official": true,
+      "profitability_is_execution_pass_criterion": false,
+      "missing_historical_baseline": "PENDING_NOT_ASSUMED",
+      "source_refs": [
+        "trial:7,17,18"
+      ]
+    },
+    "open_decisions": [
+      {
+        "id": "D01",
+        "topic": "Model 4 stop trigger: midpoint versus executable ask/bid",
+        "blocks": [
+          "MODEL4_QUOTE_DRIVEN_STOP_ACTIVATION"
+        ],
+        "source_refs": [
+          "trial:8",
+          "trial:10"
+        ]
+      },
+      {
+        "id": "D02",
+        "topic": "20 returns from 21 closes versus 19 returns from 20 closes; invalid/zero denominator treatment",
+        "blocks": [
+          "BANKNIFTY_RATIO_DEPENDENT_ACTIVATION"
+        ],
+        "source_refs": [
+          "trial:4"
+        ]
+      },
+      {
+        "id": "D03",
+        "topic": "Scaled wing tie rule and outward missing-wing substitution preserving protective distance",
+        "blocks": [
+          "NEW_STRIKE_SUBSTITUTION",
+          "SCALED_WING_TIES"
+        ],
+        "source_refs": [
+          "trial:4,8,14",
+          "model2_round2:R2-6"
+        ]
+      },
+      {
+        "id": "D04",
+        "topic": "Inherited Model 4 maximum loss/daily/monthly/streak controls and per-index scope",
+        "blocks": [
+          "MODEL4_RISK_POLICY_ACTIVATION"
+        ],
+        "source_refs": [
+          "trial:1,4,10",
+          "model4:Rules v0.2 item 8",
+          "engineering:K1-K3"
+        ]
+      },
+      {
+        "id": "D05",
+        "topic": "Expanded Model 2 daily/monthly/streak and VIX emergency handling, independent scopes and priority",
+        "blocks": [
+          "EXPANDED_MODEL2_AFFECTED_RISK_AND_EMERGENCY_POLICY"
+        ],
+        "source_refs": [
+          "trial:1,7,9",
+          "model2_original:6,7",
+          "model2_round2",
+          "model2_approved"
+        ]
+      },
+      {
+        "id": "D06",
+        "topic": "Model 2 minimum credit, VIX threshold and assumed margin treatment on non-NIFTY indices",
+        "blocks": [
+          "MODEL2_SENSEX_BANKNIFTY_ENTRY_FILTER_ACTIVATION"
+        ],
+        "source_refs": [
+          "trial:1,4,9",
+          "model2_original:4,5",
+          "model2_round2"
+        ]
+      }
+    ],
+    "non_decision_dependencies": [
+      "POSTGRES_BASELINE_RECHECK_REQUIRES_DOCKER_SOCKET_ACCESS",
+      "UPSTOX_BSE_FO_READ_ONLY_ENTITLEMENT_CHECK",
+      "VERIFIED_EXCHANGE_SETTLEMENT_SAMPLE_AND_MAPPING",
+      "FEED_MEASUREMENT_AND_PARTNER_COUNTED_POLICY_APPROVAL",
+      "LATER_MATCHED_EXCHANGE_DATA_BACKTESTS_FOR_NEW_INDICES"
+    ]
+  },
+  "specification_sha256": "8a24ce295bc1bcd49589275a394b2325707e9d223ab889c2cfdd6608a147754b"
+}

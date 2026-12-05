@@ -35,6 +35,32 @@ services:
     volumes:
       - market_data:/app/data
 
+  live-runtime:
+    profiles: ["live-trials"]
+    image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE to a verified image digest}
+    command: ["python", "-m", "app.cli.supervise_live_runtime"]
+    stop_grace_period: 12s
+    environment:
+      STOCKBOT_ENV: production
+      STOCKBOT_LOCAL_ACCESS_KEY: ${STOCKBOT_LOCAL_ACCESS_KEY:?Set a private access key}
+      AUTHENTICATION_REQUIRED: "true"
+      DATABASE_URL: postgresql+psycopg://stockbot:${POSTGRES_PASSWORD:?Set a database password}@postgres:5432/stockbot
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      REALTIME_REDIS_URL: redis://redis:6379/2
+      CORS_ORIGINS: '["https://${STOCKBOT_DOMAIN:?Set the HTTPS domain}"]'
+      LIVE_DATA_ENABLED: "false"
+      LIVE_TRIALS_ENABLED: "false"
+      LIVE_PAPER_ENABLED: "false"
+      UPSTOX_TOKEN_FILE: /run/secrets/upstox-token.json
+    volumes:
+      - type: bind
+        source: ${STOCKBOT_UPSTOX_TOKEN_PATH:-/opt/stockbot/secrets/upstox-token.json}
+        target: /run/secrets/upstox-token.json
+        read_only: true
+        bind:
+          create_host_path: false
+
   frontend:
     image: ${FRONTEND_IMAGE:?Set FRONTEND_IMAGE to a verified image digest}
     restart: unless-stopped

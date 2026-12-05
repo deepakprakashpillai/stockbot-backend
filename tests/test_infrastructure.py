@@ -71,6 +71,21 @@ def test_metadata_registers_the_phase_five_tables() -> None:
         "research_scenario_members",
         "backtest_cycles",
         "backtest_risk_entries",
+        "live_runtime_control",
+        "live_streams",
+        "live_instrument_snapshots",
+        "live_input_events",
+        "live_policies",
+        "live_policy_instruments",
+        "live_trial_sessions",
+        "live_session_streams",
+        "live_trial_commands",
+        "live_decisions",
+        "live_trial_events",
+        "live_quality_intervals",
+        "option_strategy_instances",
+        "option_market_preparations",
+        "option_settlement_publications",
     }
 
 

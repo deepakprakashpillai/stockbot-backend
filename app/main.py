@@ -50,6 +50,11 @@ def _bounded_metric_route(request: Request) -> str:
         "/api/v1/realtime",
         "/api/v1/auth",
         "/api/v1/experiments",
+        "/api/v1/live-trials",
+        "/api/v1/option-trials",
+        "/api/v1/live-trial-commands",
+        "/api/v1/live-algorithms",
+        "/api/v1/market-data",
     ):
         if path.startswith(prefix):
             return f"{prefix}/*"
@@ -107,7 +112,7 @@ def create_app(
     app = FastAPI(
         title="StockBOT Backend",
         description="Platform foundation for reproducible StockBOT research.",
-        version="0.1.3",
+        version="0.2.0",
         lifespan=lifespan,
         responses={
             404: {"model": ErrorResponse, "description": "Resource not found."},

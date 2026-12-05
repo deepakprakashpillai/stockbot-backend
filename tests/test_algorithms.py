@@ -178,6 +178,7 @@ class FakeSession:
     def __init__(self) -> None:
         self.added: list[object] = []
         self.commits = 0
+        self.flushes = 0
 
     def add(self, value: object) -> None:
         self.added.append(value)
@@ -186,6 +187,9 @@ class FakeSession:
 
     def commit(self) -> None:
         self.commits += 1
+
+    def flush(self) -> None:
+        self.flushes += 1
 
 
 class FakeRepository:
@@ -214,6 +218,15 @@ class FakeRepository:
 
     def list_versions(self, _key: str, include_archived: bool = False) -> list[AlgorithmVersion]:
         return []
+
+
+def test_registry_sync_leaves_transaction_open_when_caller_owns_commit(monkeypatch) -> None:
+    session = FakeSession()
+    monkeypatch.setattr(service_module, "AlgorithmRepository", FakeRepository)
+
+    assert sync_registry(session, commit=False) == 4
+    assert session.commits == 0
+    assert session.flushes >= 1
 
 
 def test_registry_sync_and_version_creation_are_normalized(monkeypatch) -> None:
