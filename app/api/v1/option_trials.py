@@ -3,7 +3,7 @@
 from datetime import date
 from hashlib import sha256
 from tempfile import SpooledTemporaryFile
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
@@ -12,28 +12,42 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db_session
+from app.api.option_catalogue import catalogue
 from app.api.option_feed import read_feed
 from app.api.option_inspection import trial_detail, trial_summary
 from app.api.option_setups import inspect_preflight, setup_catalogue
 from app.api.option_status import latest_decision, schedule_status
 from app.api.schemas.option_trials import (
+    OptionAssessment,
     OptionAssessmentBody,
     OptionAssessmentReport,
+    OptionAuditEvent,
     OptionAuditPage,
+    OptionCandlePage,
+    OptionCatalogue,
     OptionCommandBody,
     OptionCommandReceipt,
     OptionComparisonBody,
     OptionComparisonReport,
+    OptionDecision,
+    OptionDecisionCursor,
     OptionDecisionPage,
     OptionDraftCreate,
     OptionDraftReceipt,
     OptionFeedStatus,
+    OptionFillRecord,
     OptionFinancialReport,
+    OptionLedgerRecord,
+    OptionMeasurement,
     OptionMeasurementReport,
+    OptionOpenMargin,
     OptionPeriodReport,
+    OptionPositionRecord,
     OptionPreflightBody,
     OptionPreflightResult,
     OptionPreparationPage,
+    OptionPreparationSummary,
+    OptionSettlementRecord,
     OptionSetupPage,
     OptionStatusPanel,
     OptionTrialDetail,
@@ -61,6 +75,7 @@ from app.application.live.option_reporting import ReportTotals
 from app.db.models.algorithms import AlgorithmVersion
 from app.db.models.live import (
     LiveDecision,
+    LiveInputEvent,
     LivePolicy,
     LiveRuntimeControl,
     LiveTrialCommand,
@@ -84,6 +99,7 @@ from app.domain.live.policies import PolicyKind
 from app.domain.model2.market import EXCHANGE_ZONE
 from app.infrastructure.live.option_admission import bound_draft
 from app.infrastructure.live.option_audit_store import daily_rows
+from app.infrastructure.live.option_candles import read_candles
 from app.infrastructure.live.option_diagnostics import read_measurement
 from app.infrastructure.live.option_execution_store import OptionExecutionStore
 from app.infrastructure.live.option_operator_store import (
@@ -93,7 +109,7 @@ from app.infrastructure.live.option_operator_store import (
     queue_paper_flatten,
 )
 from app.infrastructure.live.option_preparation_store import preparation_summary
-from app.infrastructure.live.option_report_store import read_report
+from app.infrastructure.live.option_report_store import read_open_margin, read_report
 
 router = APIRouter(
     prefix="/option-trials",
@@ -199,6 +215,12 @@ def setups(request: Request, *, index: OptionIndex | None = None) -> OptionSetup
     )
 
 
+@router.get("/catalogue", response_model=OptionCatalogue)
+def reason_catalogue(request: Request) -> OptionCatalogue:
+    principal(request)
+    return catalogue()
+
+
 @router.post("/preflight", response_model=OptionPreflightResult)
 def preflight(body: OptionPreflightBody, request: Request, session: Db) -> OptionPreflightResult:
     owner = principal(request)
@@ -257,7 +279,11 @@ def preparations(
                 items.append(preparation_summary(row))
     except (ValueError, KeyError, TypeError) as exc:
         raise HTTPException(409, "Saved option preparation failed validation") from exc
-    return OptionPreparationPage(as_of=now, day=requested_day, items=items)
+    return OptionPreparationPage(
+        as_of=now,
+        day=requested_day,
+        items=[OptionPreparationSummary.model_validate(row) for row in items],
+    )
 
 
 @router.post("/versions", response_model=OptionVersionView, status_code=201)
@@ -457,13 +483,13 @@ def events(
     ).all()
     return OptionAuditPage(
         items=[
-            {
-                "sequence": row.sequence,
-                "type": row.event_type,
-                "version": row.version,
-                "payload": row.payload,
-                "created_at": row.created_at,
-            }
+            OptionAuditEvent(
+                sequence=row.sequence,
+                type=row.event_type,
+                version=row.version,
+                payload=row.payload,
+                created_at=row.created_at,
+            )
             for row in rows[:limit]
         ],
         next_after_sequence=rows[limit - 1].sequence if len(rows) > limit else None,
@@ -507,10 +533,20 @@ def financial_report(trial_id: UUID, request: Request, session: Db) -> OptionFin
             held_entry_cash=totals.held_entry_cash,
             quote_closed_count=len(execution.state.account.trades),
             official_settlement_count=len(execution.state.account.settlements),
-            fills=records["fills"],
-            positions=records["positions"],
-            settlements=records["settlements"],
-            ledger=records["ledger"],
+            fills=[OptionFillRecord.model_validate(row) for row in records["fills"]],
+            positions=[OptionPositionRecord.model_validate(row) for row in records["positions"]],
+            settlements=[
+                OptionSettlementRecord.model_validate(row) for row in records["settlements"]
+            ],
+            ledger=[OptionLedgerRecord.model_validate(row) for row in records["ledger"]],
+            # D06: owner-wide margin of open simulated positions at the checkpoint's day.
+            open_margin=OptionOpenMargin.model_validate(
+                read_open_margin(
+                    session, owner, checkpoint.available_at.astimezone(EXCHANGE_ZONE).date()
+                )
+            )
+            if checkpoint.available_at is not None
+            else None,
         )
     except (LiveDomainError, ValueError, KeyError) as exc:
         raise HTTPException(409, "Expanded report evidence failed reconciliation") from exc
@@ -544,7 +580,8 @@ def assessment_report(
             )
             trials.append(trial_summary(trial, binding))
         return OptionAssessmentReport(
-            trials=trials, assessment=assess_accounts(members, body.baselines)
+            trials=trials,
+            assessment=OptionAssessment.model_validate(assess_accounts(members, body.baselines)),
         )
     except (LiveDomainError, ValueError, KeyError) as exc:
         raise HTTPException(409, "Assessment scope or reconciled evidence is inconsistent") from exc
@@ -568,8 +605,10 @@ def measurement_report(
             checkpoint_at=checkpoint.available_at,
             from_day=from_day,
             to_day=to_day,
-            measurement=read_measurement(
-                session, trial, binding, checkpoint, execution.state, from_day, to_day
+            measurement=OptionMeasurement.model_validate(
+                read_measurement(
+                    session, trial, binding, checkpoint, execution.state, from_day, to_day
+                )
             ),
         )
     except (LiveDomainError, ValueError, KeyError, TypeError) as exc:
@@ -737,6 +776,7 @@ def daily_csv(
                         **binding.scope.model_dump(mode="json"),
                     },
                     max_rows=max_rows,
+                    open_margin=read_open_margin(session, owner, day),
                 )
             finally:
                 rows.close()
@@ -780,6 +820,41 @@ def feed_status(trial_id: UUID, request: Request, session: Db) -> OptionFeedStat
         raise HTTPException(409, "Expanded feed scope failed validation") from exc
 
 
+@router.get("/{trial_id}/candles", response_model=OptionCandlePage)
+def candles(
+    trial_id: UUID,
+    request: Request,
+    session: Db,
+    *,
+    from_day: date,
+    to_day: date,
+    series: Literal["SPOT", "VIX"] = "SPOT",
+) -> OptionCandlePage:
+    owner = principal(request)
+    read_snapshot(session)
+    trial, instance = owned_trial(session, trial_id, owner)
+    if to_day < from_day or (to_day - from_day).days >= 31:
+        raise HTTPException(422, "Select an ordered period of at most 31 days")
+    try:
+        binding, _ = restore_option_strategy(trial, instance)
+        key, items, truncated, incomplete = read_candles(
+            session, trial, binding, series, from_day, to_day
+        )
+        return OptionCandlePage(
+            trial_id=trial.id,
+            series=series,
+            instrument_key=key,
+            from_day=from_day,
+            to_day=to_day,
+            provenance="SYNTHETIC" if binding.fixture_only else "REAL_FEED",
+            items=items,  # type: ignore[arg-type]
+            truncated=truncated,
+            incomplete_bars_skipped=incomplete,
+        )
+    except (LiveDomainError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(409, "Expanded candle scope failed validation") from exc
+
+
 @router.get("/{trial_id}/decisions", response_model=OptionDecisionPage)
 def decisions(
     trial_id: UUID,
@@ -793,8 +868,13 @@ def decisions(
     owner = principal(request)
     read_snapshot(session)
     owned_trial(session, trial_id, owner)
-    rows = session.scalars(
-        select(LiveDecision)
+    rows = session.execute(
+        select(LiveDecision, LiveInputEvent.available_at)
+        .join(
+            LiveInputEvent,
+            (LiveInputEvent.stream_id == LiveDecision.stream_id)
+            & (LiveInputEvent.sequence == LiveDecision.source_sequence),
+        )
         .where(
             LiveDecision.session_id == trial_id,
             or_(
@@ -808,24 +888,25 @@ def decisions(
     ).all()
     return OptionDecisionPage(
         items=[
-            {
-                "id": row.id,
-                "source_sequence": row.source_sequence,
-                "ordinal": row.ordinal,
-                "type": row.decision_type,
-                "reasons": row.reason_codes,
-                "outputs": row.outputs,
-                "input_references": row.input_references,
-                "feature_references": row.feature_references,
-                "code_digest": row.code_digest,
-                "policy_digest": row.policy_digest,
-            }
-            for row in rows[:limit]
+            OptionDecision(
+                id=row.id,
+                source_sequence=row.source_sequence,
+                ordinal=row.ordinal,
+                available_at=available_at,
+                type=row.decision_type,
+                reasons=row.reason_codes,
+                outputs=row.outputs,
+                input_references=row.input_references,
+                feature_references=row.feature_references,
+                code_digest=row.code_digest,
+                policy_digest=row.policy_digest,
+            )
+            for row, available_at in rows[:limit]
         ],
-        next_cursor={
-            "after_sequence": rows[limit - 1].source_sequence,
-            "after_ordinal": rows[limit - 1].ordinal,
-        }
+        next_cursor=OptionDecisionCursor(
+            after_sequence=rows[limit - 1][0].source_sequence,
+            after_ordinal=rows[limit - 1][0].ordinal,
+        )
         if len(rows) > limit
         else None,
     )

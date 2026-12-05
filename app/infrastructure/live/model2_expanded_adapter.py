@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Literal
 
-from app.domain.live.model2_expanded import ExpandedModel2Adapter
+from app.domain.live.model2_expanded import ExpandedModel2Adapter, ExpandedModel2PartnerAdapter
 from app.domain.live.values import canonical_hash
 from app.domain.model2.risk import RiskState
 from app.infrastructure.live.expiry_condor_adapters import condor_artifact_hash
@@ -37,3 +37,18 @@ def expanded_model2_fixture_adapter(
         inheritance_hypothesis=inheritance_hypothesis,
         fixture_risk=risk_state,
     )
+
+
+def expanded_model2_partner_artifact_hash() -> str:
+    root = Path(__file__).resolve().parents[2]
+    return canonical_hash(
+        {
+            "expanded": expanded_model2_artifact_hash(),
+            "partner_risk": (root / "domain/live/partner_risk.py").read_bytes().hex(),
+        }
+    )
+
+
+def expanded_model2_partner_adapter() -> ExpandedModel2PartnerAdapter:
+    """Partner-approved NIFTY expanded Model 2 (D01/D05); real-feed capable."""
+    return ExpandedModel2PartnerAdapter(expanded_model2_partner_artifact_hash())

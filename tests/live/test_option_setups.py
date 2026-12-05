@@ -75,6 +75,8 @@ def inspect(
 def test_catalogue_uses_exact_registration_and_shadow_rules():
     rows = {row.model: row for row in setup_catalogue(OptionIndex.NIFTY)}
     assert {model for model, row in rows.items() if row.adapter_registered} == {
+        OptionModel.MODEL2,
+        OptionModel.MODEL4,
         OptionModel.MODEL5,
         OptionModel.MODEL6,
         OptionModel.MONTHLY_HEDGE,
@@ -85,11 +87,12 @@ def test_catalogue_uses_exact_registration_and_shadow_rules():
         ("6A", False),
         ("6B", True),
     ]
-    assert rows[OptionModel.MODEL4].pending_decisions == ["D01", "D04"]
+    # D01–D06 were answered on 2026-12-05; no setup waits on a partner decision.
+    assert all(row.pending_decisions == [] for row in rows.values())
     assert all(row.public_start_supported == row.adapter_registered for row in rows.values())
     for index in (OptionIndex.SENSEX, OptionIndex.BANKNIFTY):
         assert not any(row.adapter_registered for row in setup_catalogue(index))
-        assert all("D02" in row.pending_decisions for row in setup_catalogue(index))
+        assert all(row.pending_decisions == [] for row in setup_catalogue(index))
 
 
 def test_local_selection_shows_sourced_schedule_without_authorizing_start():
@@ -108,8 +111,6 @@ def test_local_selection_shows_sourced_schedule_without_authorizing_start():
     [
         ({"configuration": "6B"}, "CONFIGURATION_REQUIRES_SHADOW"),
         ({"configuration": "unknown"}, "CONFIGURATION_NOT_AVAILABLE"),
-        ({"model": "MODEL4"}, "D01_UNRESOLVED"),
-        ({"model": "MODEL2"}, "D05_UNRESOLVED"),
         ({"expiry": date(2026, 12, 2)}, "EXPIRY_NOT_LISTED"),
         ({"model": "MONTHLY_HEDGE"}, "EXPIRY_NOT_MONTHLY"),
     ],
@@ -236,3 +237,68 @@ def test_owned_http_preflight_and_preparation_readback_do_not_write():
     assert response.status_code == 200
     assert [row["id"] for row in response.json()["items"]] == [str(preparation.id)]
     db.commit.assert_not_called()
+
+
+def fake_policy(kind):
+    return SimpleNamespace(
+        id=uuid4(),
+        kind=kind.value,
+        version="controlled-unit-policy",
+        body_hash="0" * 64,
+        approval_identity="Controlled unit fixture, not production approval",
+        approval_at=NOW - timedelta(minutes=1),
+    )
+
+
+def test_readiness_separates_deferred_admission_from_blocking_checks():
+    result = inspect()
+    assert result.can_create is False and result.can_start is False
+    assert result.readiness.deferred_to_start == [
+        "DRAFT_VERSION_AND_APPROVED_POLICIES_REQUIRED",
+        "CAPTURE_TIME_ADMISSION_REQUIRED",
+        "OPTION_BOOKS_NOT_EVALUATED",
+    ]
+    # No approved policy exists in the mocked database, so the setup cannot be drafted.
+    assert not result.readiness.eligible
+    assert set(result.readiness.blocking) == {
+        "NO_APPROVED_PAPER_POLICY",
+        "NO_APPROVED_FEATURE_POLICY",
+        "NO_APPROVED_INSTRUMENT_MANIFEST_POLICY",
+        "NO_APPROVED_CALENDAR_POLICY",
+    }
+    assert result.policy_candidates.selection is None
+
+
+def test_readiness_is_eligible_only_with_unique_policies_and_no_blockers(monkeypatch):
+    from app.api import option_setups
+    from app.domain.live.policies import PolicyKind
+
+    found = {kind: [fake_policy(kind)] for kind in PolicyKind}
+    monkeypatch.setattr(option_setups, "approved_policy_candidates", lambda *a, **k: found)
+    result = inspect()
+    assert result.readiness.eligible and result.readiness.blocking == []
+    assert result.policy_candidates.selection == {
+        "feature_policy_id": found[PolicyKind.FEATURE][0].id,
+        "calendar_policy_id": found[PolicyKind.CALENDAR][0].id,
+        "instrument_manifest_id": found[PolicyKind.INSTRUMENT_MANIFEST][0].id,
+        "paper_policy_id": found[PolicyKind.PAPER][0].id,
+    }
+    found[PolicyKind.PAPER].append(fake_policy(PolicyKind.PAPER))
+    result = inspect()
+    # Two paper policies match: still eligible, but the operator must choose.
+    assert result.readiness.eligible and result.policy_candidates.selection is None
+    assert len(result.policy_candidates.paper) == 2
+    blocked = inspect(lease=False)
+    assert not blocked.readiness.eligible
+    assert blocked.readiness.blocking == ["RUNTIME_LEASE_UNAVAILABLE"]
+
+
+def test_answered_partner_decisions_no_longer_block_model4(monkeypatch):
+    from app.api import option_setups
+    from app.domain.live.policies import PolicyKind
+
+    found = {kind: [fake_policy(kind)] for kind in PolicyKind}
+    monkeypatch.setattr(option_setups, "approved_policy_candidates", lambda *a, **k: found)
+    result = inspect(model="MODEL4", configuration="primary_150")
+    assert not any(code.endswith("_UNRESOLVED") for code in result.blockers)
+    assert not any(code.endswith("_UNRESOLVED") for code in result.readiness.blocking)

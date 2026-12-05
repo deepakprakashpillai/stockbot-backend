@@ -15,6 +15,7 @@ def trial_summary(trial: LiveTrialSession, binding: StrategyBinding) -> OptionTr
         trial_id=trial.id,
         scope=binding.scope,
         fixture_only=binding.fixture_only,
+        provenance="SYNTHETIC" if binding.fixture_only else "REAL_FEED",
         state=trial.state,
         reason=trial.reason,
         revision=trial.revision,

@@ -5,6 +5,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.api.v1 import option_trials
+from app.application.live.option_measurement import measure_inputs
 from tests.live.test_option_api import client_for
 from tests.live.test_option_assessment import sample
 from tests.live.test_option_execution import NOW
@@ -88,14 +89,15 @@ def test_assessment_enforces_scope_origin_validation_and_reconciliation(
 
 def test_measurement_uses_owned_reconciled_scope_and_reports_sanitized_bound_failure(monkeypatch):
     client, session, trial, _, _ = context(monkeypatch)
-    measure = MagicMock(
-        return_value={"coverage": "OBSERVED_COMMITTED_INPUTS_ONLY", "observed_day_count": 0}
-    )
+    measure = MagicMock(return_value=measure_inputs(iter(()), set()))
     monkeypatch.setattr(option_trials, "read_measurement", measure)
     path = (
         f"/api/v1/option-trials/{trial.id}/report/measurement?from_day=2026-11-30&to_day=2026-12-01"
     )
-    assert client.get(path).status_code == 200
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.json()["measurement"]["coverage"] == "OBSERVED_COMMITTED_INPUTS_ONLY"
+    assert response.json()["measurement"]["observed_day_count"] == 0
     measure.side_effect = ValueError("private-measurement-overflow")
     response = client.get(path)
     assert response.status_code == 409 and "private-measurement-overflow" not in response.text

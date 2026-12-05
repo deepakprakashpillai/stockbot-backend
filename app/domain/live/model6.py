@@ -23,6 +23,16 @@ from app.domain.live.option_strategy import (
     OptionTransition,
     StrategyBinding,
 )
+from app.domain.live.strike_rules import (
+    STRIKE_RULES_PARTNER_2026_12_05,
+    StrikeRules,
+    StrikeSubMixin,
+    require_strike_rules,
+    round_short_strike,
+    strike_sub_evidence,
+    substitute_short,
+    substitute_wing,
+)
 from app.domain.live.values import canonical_hash
 from app.domain.model2.market import EXCHANGE_ZONE
 
@@ -45,9 +55,11 @@ RULES = {
     "missing_wing": "BLOCK_PENDING_D03",
 }
 POLICY_HASH = canonical_hash(RULES)
+NIFTY_STRIKE_STEP = Decimal(50)
+MODEL6_WING_POINTS = Decimal(500)
 
 
-class Model6Selection(FrozenModel):
+class Model6Selection(StrikeSubMixin):
     expected_move: Decimal
     calendar_days: int
     raw_short: Decimal
@@ -64,7 +76,10 @@ def select_model6_nifty(
     spot: Decimal,
     vix: Decimal,
     configuration: Literal["6A", "6B"],
+    rules: StrikeRules | None = None,
 ) -> Model6Selection:
+    """``rules=STRIKE_RULES_PARTNER_2026_12_05`` opts into partner decision D03."""
+    partner = require_strike_rules(rules)
     if master.index != OptionIndex.NIFTY or configuration not in {"6A", "6B"}:
         raise ValueError("Model 6 selection requires an explicit NIFTY configuration")
     days = (expiry - master.session_date).days
@@ -75,14 +90,16 @@ def select_model6_nifty(
         move = spot * vix / 100 * (Decimal(days) / 365).sqrt()
         raw = spot - (Decimal("1.5") if configuration == "6A" else Decimal(2)) * move
         lower = (raw / 50).to_integral_value(rounding=ROUND_FLOOR) * 50
-        if raw - lower == Decimal(25):
+        if partner:
+            lower = round_short_strike(raw, NIFTY_STRIKE_STEP, side="PUT") if raw > 0 else lower
+        if not partner and raw - lower == Decimal(25):
             return Model6Selection(
                 expected_move=move,
                 calendar_days=days,
                 raw_short=raw,
                 reason="AMBIGUOUS_SHORT_STRIKE_TIE",
             )
-        target = lower if raw - lower < 25 else lower + 50
+        target = lower if partner else (lower if raw - lower < 25 else lower + 50)
     base = Model6Selection(
         expected_move=move, calendar_days=days, raw_short=raw, computed_short=target
     )
@@ -91,6 +108,34 @@ def select_model6_nifty(
     puts = tuple(
         row for row in master.contracts if row.expiry == expiry and row.option_type == "PE"
     )
+    if partner:
+        strikes = tuple(row.strike for row in puts)
+        choice = substitute_short(strikes, target, side="PUT", step=NIFTY_STRIKE_STEP)
+        found = [item for item in (strike_sub_evidence("SHORT_PUT", choice),) if item]
+        if choice.reason is not None or choice.used is None:
+            return base.model_copy(update={"reason": choice.reason, "strike_subs": tuple(found)})
+        wing_choice = substitute_wing(
+            strikes,
+            choice.used - MODEL6_WING_POINTS,
+            short=choice.used,
+            side="PUT",
+            step=NIFTY_STRIKE_STEP,
+        )
+        found += [item for item in (strike_sub_evidence("WING_PUT", wing_choice),) if item]
+        if wing_choice.reason is not None or wing_choice.used is None:
+            return base.model_copy(
+                update={"reason": wing_choice.reason, "strike_subs": tuple(found)}
+            )
+        short_row = master.exact(expiry, choice.used, "PE")
+        wing_row = master.exact(expiry, wing_choice.used, "PE")
+        assert short_row is not None and wing_row is not None
+        return base.model_copy(
+            update={
+                "basket": OptionBasket(legs=(short_row.leg("SELL"), wing_row.leg("BUY"))),
+                "substituted_short": choice.substituted,
+                "strike_subs": tuple(found),
+            }
+        )
     if not puts:
         return base.model_copy(update={"reason": "SKIP_LEGS"})
     distance = min(abs(row.strike - target) for row in puts)
@@ -147,6 +192,8 @@ class Model6Adapter:
     configurations: tuple[str, ...] = ("6A", "6B")
     shadow_configurations: tuple[str, ...] = ("6B",)
     signal_namespace = "stockbot:model6:"
+    # Opt-in strike rule version (None keeps the historical fail-closed rules).
+    strike_rules: StrikeRules | None = None
 
     def __init__(self, artifact_hash: str) -> None:
         self.artifact_hash = artifact_hash
@@ -364,6 +411,7 @@ class Model6Adapter:
             spot=inputs.spot.value,
             vix=inputs.vix.value,
             configuration=cast(Literal["6A", "6B"], scope.configuration),
+            rules=self.strike_rules,
         )
         current = current.model_copy(update={"selection": selection})
         if selection.basket is None:
@@ -410,3 +458,28 @@ def model6_input_deadline(state: State) -> datetime | None:
     if current.phase in {"INPUTS", "RETRY"} and current.scheduled_at is not None:
         return current.scheduled_at + timedelta(seconds=60)
     return None
+
+
+MODEL6_PARTNER_POLICY_VERSION = "model6-nifty-paper-v1-partner-2026-12-05"
+MODEL6_PARTNER_ADAPTER = (OptionModel.MODEL6, CODE_VERSION, "partner-2026-12-05-v1")
+MODEL6_PARTNER_POLICY_HASH = canonical_hash(
+    {
+        **RULES,
+        "version": MODEL6_PARTNER_POLICY_VERSION,
+        "decisions": {"D03": "ROUND_AWAY_FROM_SPOT_AND_SUBSTITUTE_UNLISTED"},
+        "strike_rules": STRIKE_RULES_PARTNER_2026_12_05,
+        "ambiguous_strike_tie": "ROUND_AWAY_FROM_SPOT",
+        "missing_wing": "NEAREST_LISTED_FURTHER_FROM_SPOT_GUARD_2_STEPS_SKIP_STRIKE",
+        "strike_substitution_log": "STRIKE_SUB",
+    }
+)
+
+
+class Model6PartnerAdapter(Model6Adapter):
+    """NIFTY Model 6 under partner decision D03 (2026-12-05); the earlier adapter stays registered."""
+
+    adapter_identity = MODEL6_PARTNER_ADAPTER
+    policy_version = MODEL6_PARTNER_POLICY_VERSION
+    policy_hash = MODEL6_PARTNER_POLICY_HASH
+    strike_rules = STRIKE_RULES_PARTNER_2026_12_05
+    current_policy = True

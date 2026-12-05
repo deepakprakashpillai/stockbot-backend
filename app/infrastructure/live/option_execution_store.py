@@ -23,13 +23,17 @@ from app.db.models.live import (
     LiveTrialSession,
 )
 from app.db.models.option_market import OptionMarketPreparation
+from app.db.models.option_strategy import OptionStrategyInstance
 from app.db.repositories.option_strategy import unresolved_option_blocker
 from app.domain.live.algorithm import IntentAction, State
 from app.domain.live.errors import LiveDomainError
 from app.domain.live.events import InputEnvelope, InputKind, InputOrigin
+from app.domain.live.expiry_condors import MODEL4_PARTNER_POLICY_VERSION
 from app.domain.live.model2_basket import BasketLeg
+from app.domain.live.model2_expanded import PARTNER_POLICY_VERSION as MODEL2_PARTNER_POLICY_VERSION
 from app.domain.live.option_calendar import OptionCalendar
 from app.domain.live.option_execution import (
+    EntryAssessment,
     OptionAccount,
     OptionAttempt,
     OptionFill,
@@ -41,6 +45,7 @@ from app.domain.live.option_operator import FlattenCommand, plan_paper_flatten
 from app.domain.live.option_settlement import SettlementResult, settle_basket, settlement_times
 from app.domain.live.option_strategy import (
     BasketRequest,
+    EntryAcceptance,
     FrozenModel,
     OptionCheckpoint,
     OptionIndex,
@@ -50,6 +55,16 @@ from app.domain.live.option_strategy import (
     StrategyBinding,
 )
 from app.domain.live.paper import Fill, Intent, Leg, Side
+from app.domain.live.partner_risk import feed_gap_context, prior_risk_context
+from app.domain.live.scaled_strategy import (
+    SCALED_MARGIN_CAP,
+    SCALED_MARGIN_MULTIPLE,
+    SCALED_MAX_LOSS_FLAG,
+    SCALED_MINIMUM_CREDIT_RATE,
+    SCALED_MODEL2_PARTNER_POLICY_VERSION,
+    SCALED_MODEL4_PARTNER_POLICY_VERSION,
+    SCALED_PARTNER_POLICY_VERSIONS,
+)
 from app.domain.live.values import canonical_hash, canonical_json
 from app.domain.model2.market import EXCHANGE_ZONE
 from app.domain.model2.models import Side as ModelSide
@@ -58,6 +73,16 @@ from app.infrastructure.live.model2_store import model2_books
 from app.infrastructure.live.option_metadata import daily_master_from_snapshots
 from app.infrastructure.live.option_settlement_store import persist_settlement, visible_publication
 from app.infrastructure.live.paper_store import persist_paper_fill
+
+PARTNER_POLICY_VERSIONS = frozenset(
+    {
+        MODEL4_PARTNER_POLICY_VERSION,
+        MODEL2_PARTNER_POLICY_VERSION,
+        SCALED_MODEL2_PARTNER_POLICY_VERSION,
+        SCALED_MODEL4_PARTNER_POLICY_VERSION,
+    }
+)
+OPEN_SESSION_STATES = ("STARTING", "WARMING", "RUNNING", "PAUSED")
 
 SIMULATOR = "stockbot.option-paper.v1"
 
@@ -125,6 +150,66 @@ class OptionExecutionStore:
         self.mark: BasketMark | None = None
         self.mark_sequence: int | None = None
         self.settlement: tuple[UUID, SettlementResult, InputEnvelope] | None = None
+        self._carry: dict[str, object] | None = None
+
+    def _partner_context(self) -> dict[str, object]:
+        """Partner-policy evidence: feed-gap history, prior-cycle risk and Model 2 overlap."""
+        recovery = self.state.recovery
+        extra: dict[str, object] = feed_gap_context(
+            recovery.gaps, blocked=recovery.blocked, healthy_since=recovery.healthy_since
+        )
+        if (
+            self.state.account.entry is None
+            and not self.state.account.trades
+            and not self.state.signal_complete
+            and self.request is None
+        ):
+            if self._carry is None:
+                self._carry = self._load_carry()
+            extra.update(self._carry)
+        return extra
+
+    def _load_carry(self) -> dict[str, object]:
+        scope = self.binding.scope
+        chain = (
+            OptionStrategyInstance.owner == scope.owner,
+            OptionStrategyInstance.model == scope.model.value,
+            OptionStrategyInstance.index_name == scope.index.value,
+            OptionStrategyInstance.shadow == scope.shadow,
+            OptionStrategyInstance.expiry < scope.expiry,
+            *(
+                (OptionStrategyInstance.configuration == scope.configuration,)
+                if scope.shadow
+                else ()
+            ),
+        )
+        rows = self.session.execute(
+            select(LiveTrialSession.state, LiveTrialSession.checkpoint)
+            .join(OptionStrategyInstance, OptionStrategyInstance.session_id == LiveTrialSession.id)
+            .where(*chain)
+            .order_by(OptionStrategyInstance.expiry.desc())
+            .limit(16)
+        ).all()
+        carry: dict[str, object] = dict(prior_risk_context([(row[0], row[1]) for row in rows]))
+        if scope.model == OptionModel.MODEL4:
+            # D04: Model 2 may be open; the strategy logs OVERLAP_M2 rather than refusing.
+            others = self.session.execute(
+                select(LiveTrialSession.id, LiveTrialSession.checkpoint)
+                .join(
+                    OptionStrategyInstance, OptionStrategyInstance.session_id == LiveTrialSession.id
+                )
+                .where(
+                    OptionStrategyInstance.owner == scope.owner,
+                    OptionStrategyInstance.model == OptionModel.MODEL2.value,
+                    OptionStrategyInstance.index_name == scope.index.value,
+                    OptionStrategyInstance.shadow.is_(False),
+                    LiveTrialSession.state.in_(OPEN_SESSION_STATES),
+                )
+            ).all()
+            carry["overlap_m2_session_ids"] = sorted(
+                str(row[0]) for row in others if row[1].get("position") is not None
+            )
+        return carry
 
     def observation(self, sequence: int) -> InputEnvelope:
         row = self.session.get(LiveInputEvent, sequence)
@@ -220,6 +305,11 @@ class OptionExecutionStore:
                 else None,
                 "provisional": self.state.provisional_spot is not None
                 and self.state.account.entry is not None,
+                **(
+                    self._partner_context()
+                    if self.binding.policy_version in PARTNER_POLICY_VERSIONS
+                    else {}
+                ),
             },
         )
 
@@ -781,9 +871,18 @@ class OptionExecutionStore:
         if limits is None:
             raise LiveDomainError("Real-feed paper entries require explicit final-price acceptance")
         if self.binding.scope.index != OptionIndex.NIFTY:
-            raise LiveDomainError("EXPANDED_SCALED_ENTRY_ACCEPTANCE_NOT_IMPLEMENTED")
+            if self.binding.policy_version not in SCALED_PARTNER_POLICY_VERSIONS:
+                raise LiveDomainError("EXPANDED_SCALED_ENTRY_ACCEPTANCE_NOT_IMPLEMENTED")
+            self._validate_scaled_partner_limits(request, limits)
+            return
         if model == OptionModel.MODEL4:
-            raise LiveDomainError("D04_MODEL4_RISK_SCOPE_UNRESOLVED")
+            if self.binding.policy_version != MODEL4_PARTNER_POLICY_VERSION:
+                raise LiveDomainError("D04_MODEL4_RISK_SCOPE_UNRESOLVED")
+            if limits.minimum_credit_points != Decimal(14) or limits.maximum_loss_inr != Decimal(
+                12500
+            ):
+                raise LiveDomainError("Model 4 NIFTY acceptance differs from partner decision D04")
+            return
         if model == OptionModel.MONTHLY_HEDGE:
             if limits.maximum_debit_points is not None or limits.maximum_loss_inr is not None:
                 raise LiveDomainError("Monthly hedge limits require an explicit sourced policy")
@@ -796,6 +895,45 @@ class OptionExecutionStore:
         cap = Decimal(12500) if model == OptionModel.MODEL2 else None
         if limits.minimum_credit_points != minimum or limits.maximum_loss_inr != cap:
             raise LiveDomainError("Expanded NIFTY acceptance differs from its frozen source rules")
+
+    def _validate_scaled_partner_limits(
+        self, request: BasketRequest, limits: EntryAcceptance
+    ) -> None:
+        """Partner D04-D06 acceptance for Sensex/Bank Nifty; rupee limits are logged, never enforced."""
+        model = self.binding.scope.model
+        if limits.maximum_loss_inr is not None or limits.maximum_debit_points is not None:
+            raise LiveDomainError("Scaled partner entries never enforce a rupee-loss or debit cap")
+        if model == OptionModel.MONTHLY_HEDGE:
+            if limits.kind != "DEBIT" or limits.margin_multiple is not None:
+                raise LiveDomainError("Scaled hedge acceptance differs from its source rules")
+            return
+        rate = SCALED_MINIMUM_CREDIT_RATE.get(model)
+        minimum = limits.minimum_credit_points
+        if rate is None or minimum is None:
+            raise LiveDomainError("Scaled partner entry needs its minimum-credit acceptance")
+        shorts = {leg.option_type: leg.strike for leg in request.basket.legs if leg.side == "SELL"}
+        if len(request.basket.legs) == 4:
+            low, high = shorts.get("PE"), shorts.get("CE")
+            # Spot lies between the short strikes of a condor, so the percentage-of-spot
+            # minimum must sit between the same percentage of those strikes.
+            if low is None or high is None or not low * rate <= minimum <= high * rate:
+                raise LiveDomainError("Scaled minimum credit differs from its percent-of-spot rule")
+        elif model == OptionModel.MODEL6 and minimum <= 0:
+            raise LiveDomainError("Scaled Model 6 needs a positive minimum credit")
+        # The partner gave the margin skip to Model 2 only; Model 4 keeps the loss flag alone.
+        expected_flag = (
+            SCALED_MAX_LOSS_FLAG if model in {OptionModel.MODEL2, OptionModel.MODEL4} else None
+        )
+        expected_margin = (
+            (SCALED_MARGIN_MULTIPLE, SCALED_MARGIN_CAP)
+            if model == OptionModel.MODEL2
+            else (None, None)
+        )
+        if (
+            limits.flag_maximum_loss_above_inr != expected_flag
+            or (limits.margin_multiple, limits.maximum_margin_inr) != expected_margin
+        ):
+            raise LiveDomainError("Scaled acceptance flags or margin differ from partner decisions")
 
     def reconcile(self) -> None:
         """A resume must reconcile saved account, current position and ledger cash."""
@@ -1075,6 +1213,7 @@ class OptionExecutionStore:
                 "cash_flow": str(assessment.cash_flow),
                 "cash_points": str(assessment.cash_points),
                 "maximum_loss": str(assessment.maximum_loss_inr),
+                **_margin_fields(assessment),
                 "flags": list(assessment.flags),
                 "initial_cut": assessment.initial_sequence,
                 "recheck_cut": assessment.final_sequence,
@@ -1109,7 +1248,23 @@ class OptionExecutionStore:
             "simulated": True,
             "filled": True,
             "flags": list(self.state.entry_assessment.flags) if self.state.entry_assessment else [],
+            **(
+                _margin_fields(self.state.entry_assessment)
+                if self.state.entry_assessment and request_is_entry(fill)
+                else {}
+            ),
         }
+
+
+def request_is_entry(fill: OptionFill) -> bool:
+    return fill.request.action == IntentAction.ENTRY
+
+
+def _margin_fields(assessment: EntryAssessment) -> dict[str, object]:
+    """D06 margin evidence; present only when the entry carried a margin check."""
+    if assessment.margin_inr is None:
+        return {}
+    return {"margin": str(assessment.margin_inr), "margin_basis": assessment.margin_basis}
 
 
 def _legs(request: BasketRequest) -> list[dict[str, object]]:

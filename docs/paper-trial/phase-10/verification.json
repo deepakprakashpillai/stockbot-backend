@@ -1,16 +1,28 @@
 {
-  "at": "2026-11-26T17:16:50.894893+00:00",
-  "code_state_sha256": "f14c357fdb024e78a947364169370a2e1b6b21b5dd422635db96904c5180ae0e",
+  "at": "2026-12-05T12:46:38.360813+00:00",
+  "code_state_sha256": "f6e2a8b7f8a9b217e4b069fb391c3d6a3b90c4ba81d040f828c2d1942e942250",
   "code_unchanged_during_verification": true,
   "counted_live_trial_assessed": false,
   "database_tests": {
-    "failed": 0,
-    "passed": 1402,
+    "failed": 6,
+    "failure_examples": [
+      {
+        "details": "tests/live/test_option_admission_postgres.py:50: in test_authenticated_start_admits_exact_draft_and_restores_without_a_fake_fill\n    client, _, receipt, _ = draft_case(factory, monkeypatch, shadow, current_day=True)\n                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/live/test_option_creation_postgres.py:147: in draft_case\n    client, body, version = draft_inputs(factory, monkeypatch, shadow, current_day=current_day)\n                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/live/test_option_creation_postgres.py:98: in draft_inputs\n    prep = save_option_preparation(\napp/infrastructure/live/option_preparation_store.py:86: in save_option_preparation\n    master = daily_master_from_snapshots(\napp/infrastructure/live/option_metadata.py:47: in daily_master_from_snapshots\n    raise ValueError(\"Option snapshot differs from its pinned daily contract identity\")\nE   ValueError: Option snapshot differs from its pinned daily contract identity",
+        "message": "ValueError: Option snapshot differs from its pinned daily contract identity",
+        "test": "tests.live.test_option_admission_postgres::test_authenticated_start_admits_exact_draft_and_restores_without_a_fake_fill[False]"
+      },
+      {
+        "details": "tests/live/test_option_creation_postgres.py:160: in test_draft_is_atomic_retryable_pinned_and_rejects_fixture_capture\n    client, body, receipt, version = draft_case(factory, monkeypatch, shadow)\n                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/live/test_option_creation_postgres.py:150: in draft_case\n    assert response.status_code == 201, response.text\nE   AssertionError: {\"error\":{\"code\":\"HTTP_ERROR\",\"message\":\"Expanded draft conflicts with its versions, policies, scope or retry key\",\"details\":null},\"request_id\":\"d2572176-1713-47bf-ace2-3db5583404e4\"}\nE   assert 409 == 201\nE    +  where 409 = <Response [409 Conflict]>.status_code",
+        "message": "AssertionError: {\"error\":{\"code\":\"HTTP_ERROR\",\"message\":\"Expanded draft conflicts with its versions, policies, scope or retry key\",\"details\":null},\"request_id\":\"d2572176-1713-47bf-ace2-3db5583404e4\"}",
+        "test": "tests.live.test_option_creation_postgres::test_draft_is_atomic_retryable_pinned_and_rejects_fixture_capture[False]"
+      }
+    ],
+    "passed": 1575,
     "report_status": "AVAILABLE",
     "skipped": 0
   },
   "deployment_performed": false,
-  "engineering_verified": true,
+  "engineering_verified": false,
   "external_acceptance": [
     "ACTUAL_AUTHORIZED_SOURCE_FEED_BSE",
     "SUSTAINED_FULL_RUNTIME_LOAD",
@@ -27,14 +39,14 @@
   "local_engineering_verified": true,
   "local_tests": {
     "failed": 0,
-    "passed": 1304,
+    "passed": 1481,
     "report_status": "AVAILABLE",
-    "skipped": 98
+    "skipped": 100
   },
   "real_orders": false,
   "scenarios": [
     {
-      "database_verified": true,
+      "database_verified": false,
       "local_verified": true,
       "name": "identity_and_admission"
     },
@@ -84,31 +96,33 @@
       "name": "historical_and_contract_compatibility"
     }
   ],
-  "status": "ENGINEERING_VERIFIED",
+  "status": "FAILED",
   "steps": {
     "format": {
-      "elapsed_ms": 22,
+      "elapsed_ms": 19,
       "exit_code": 0,
       "status": "PASSED"
     },
     "local_regression": {
-      "elapsed_ms": 17974,
+      "elapsed_ms": 16655,
       "exit_code": 0,
       "status": "PASSED"
     },
     "mypy": {
-      "elapsed_ms": 381,
+      "elapsed_ms": 87,
       "exit_code": 0,
       "status": "PASSED"
     },
     "postgres": {
-      "backend": "ISOLATED_LOOPBACK_POSTGRES",
-      "elapsed_ms": 92861,
-      "exit_code": 0,
-      "status": "PASSED"
+      "backend": "DOCKER_DISPOSABLE_POSTGRES",
+      "diagnostics": "12:47:10.734781+00:00\", \"level\": \"INFO\", \"logger\": \"app.main\", \"message\": \"request completed\", \"method\": \"POST\", \"route\": \"/option-trials/versions\", \"status_code\": 201, \"duration_ms\": 78.195}\n{\"timestamp\": \"2026-12-05T12:47:10.735288+00:00\", \"level\": \"INFO\", \"logger\": \"httpx\", \"message\": \"HTTP Request: POST [REDACTED_URL] \\\"HTTP/1.1 201 Created\\\"\"}\n_ test_worker_rechecks_evidence_after_the_http_request[archived-EXPANDED_DRAFT_IDENTITY_INVALID] _\ntests/live/test_option_admission_postgres.py:117: in test_worker_rechecks_evidence_after_the_http_request\n    client, _, receipt, version = draft_case(factory, monkeypatch, False, current_day=True)\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/live/test_option_creation_postgres.py:147: in draft_case\n    client, body, version = draft_inputs(factory, monkeypatch, shadow, current_day=current_day)\n                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/live/test_option_creation_postgres.py:98: in draft_inputs\n    prep = save_option_preparation(\napp/infrastructure/live/option_preparation_store.py:86: in save_option_preparation\n    master = daily_master_from_snapshots(\napp/infrastructure/live/option_metadata.py:47: in daily_master_from_snapshots\n    raise ValueError(\"Option snapshot differs from its pinned daily contract identity\")\nE   ValueError: Option snapshot differs from its pinned daily contract identity\n----------------------------- Captured stderr call -----------------------------\n{\"timestamp\": \"2026-12-05T12:47:11.040320+00:00\", \"level\": \"INFO\", \"logger\": \"app.main\", \"message\": \"request completed\", \"method\": \"POST\", \"route\": \"/option-trials/versions\", \"status_code\": 201, \"duration_ms\": 134.792}\n{\"timestamp\": \"2026-12-05T12:47:11.040862+00:00\", \"level\": \"INFO\", \"logger\": \"httpx\", \"message\": \"HTTP Request: POST [REDACTED_URL] \\\"HTTP/1.1 201 Created\\\"\"}\n_ test_worker_rechecks_evidence_after_the_http_request[capture-EXPANDED_CAPTURE_IDENTITY_INVALID] _\ntests/live/test_option_admission_postgres.py:117: in test_worker_rechecks_evidence_after_the_http_request\n    client, _, receipt, version = draft_case(factory, monkeypatch, False, current_day=True)\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/live/test_option_creation_postgres.py:147: in draft_case\n    client, body, version = draft_inputs(factory, monkeypatch, shadow, current_day=current_day)\n                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/live/test_option_creation_postgres.py:98: in draft_inputs\n    prep = save_option_preparation(\napp/infrastructure/live/option_preparation_store.py:86: in save_option_preparation\n    master = daily_master_from_snapshots(\napp/infrastructure/live/option_metadata.py:47: in daily_master_from_snapshots\n    raise ValueError(\"Option snapshot differs from its pinned daily contract identity\")\nE   ValueError: Option snapshot differs from its pinned daily contract identity\n----------------------------- Captured stderr call -----------------------------\n{\"timestamp\": \"2026-12-05T12:47:11.300798+00:00\", \"level\": \"INFO\", \"logger\": \"app.main\", \"message\": \"request completed\", \"method\": \"POST\", \"route\": \"/option-trials/versions\", \"status_code\": 201, \"duration_ms\": 78.927}\n{\"timestamp\": \"2026-12-05T12:47:11.301361+00:00\", \"level\": \"INFO\", \"logger\": \"httpx\", \"message\": \"HTTP Request: POST [REDACTED_URL] \\\"HTTP/1.1 201 Created\\\"\"}\n___ test_draft_is_atomic_retryable_pinned_and_rejects_fixture_capture[False] ___\ntests/live/test_option_creation_postgres.py:160: in test_draft_is_atomic_retryable_pinned_and_rejects_fixture_capture\n    client, body, receipt, version = draft_case(factory, monkeypatch, shadow)\n                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/live/test_option_creation_postgres.py:150: in draft_case\n    assert response.status_code == 201, response.text\nE   AssertionError: {\"error\":{\"code\":\"HTTP_ERROR\",\"message\":\"Expanded draft conflicts with its versions, policies, scope or retry key\",\"details\":null},\"request_id\":\"d2572176-1713-47bf-ace2-3db5583404e4\"}\nE   assert 409 == 201\nE    +  where 409 = <Response [409 Conflict]>.status_code\n----------------------------- Captured stderr call -----------------------------\n{\"timestamp\": \"2026-12-05T12:47:17.218621+00:00\", \"level\": \"INFO\", \"logger\": \"app.main\", \"message\": \"request completed\", \"method\": \"POST\", \"route\": \"/option-trials/versions\", \"status_code\": 201, \"duration_ms\": 80.991}\n{\"timestamp\": \"2026-12-05T12:47:17.219175+00:00\", \"level\": \"INFO\", \"logger\": \"httpx\", \"message\": \"HTTP Request: POST [REDACTED_URL] \\\"HTTP/1.1 201 Created\\\"\"}\n{\"timestamp\": \"2026-12-05T12:47:17.242403+00:00\", \"level\": \"INFO\", \"logger\": \"app.main\", \"message\": \"request completed\", \"method\": \"POST\", \"route\": \"/option-trials\", \"status_code\": 409, \"duration_ms\": 5.43}\n{\"timestamp\": \"2026-12-05T12:47:17.242794+00:00\", \"level\": \"INFO\", \"logger\": \"httpx\", \"message\": \"HTTP Request: POST [REDACTED_URL] \\\"HTTP/1.1 409 Conflict\\\"\"}\n___ test_draft_is_atomic_retryable_pinned_and_rejects_fixture_capture[True] ____\ntests/live/test_option_creation_postgres.py:160: in test_draft_is_atomic_retryable_pinned_and_rejects_fixture_capture\n    client, body, receipt, version = draft_case(factory, monkeypatch, shadow)\n                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/live/test_option_creation_postgres.py:150: in draft_case\n    assert response.status_code == 201, response.text\nE   AssertionError: {\"error\":{\"code\":\"HTTP_ERROR\",\"message\":\"Expanded draft conflicts with its versions, policies, scope or retry key\",\"details\":null},\"request_id\":\"27e8982c-2b56-40bd-b536-7b6bcef086af\"}\nE   assert 409 == 201\nE    +  where 409 = <Response [409 Conflict]>.status_code\n----------------------------- Captured stderr call -----------------------------\n{\"timestamp\": \"2026-12-05T12:47:17.484723+00:00\", \"level\": \"INFO\", \"logger\": \"app.main\", \"message\": \"request completed\", \"method\": \"POST\", \"route\": \"/option-trials/versions\", \"status_code\": 201, \"duration_ms\": 80.085}\n{\"timestamp\": \"2026-12-05T12:47:17.485296+00:00\", \"level\": \"INFO\", \"logger\": \"httpx\", \"message\": \"HTTP Request: POST [REDACTED_URL] \\\"HTTP/1.1 201 Created\\\"\"}\n{\"timestamp\": \"2026-12-05T12:47:17.505802+00:00\", \"level\": \"INFO\", \"logger\": \"app.main\", \"message\": \"request completed\", \"method\": \"POST\", \"route\": \"/option-trials\", \"status_code\": 409, \"duration_ms\": 5.545}\n{\"timestamp\": \"2026-12-05T12:47:17.506207+00:00\", \"level\": \"INFO\", \"logger\": \"httpx\", \"message\": \"HTTP Request: POST [REDACTED_URL] \\\"HTTP/1.1 409 Conflict\\\"\"}\n=============================== warnings summary ===============================\n.venv/lib/python3.12/site-packages/fastapi/testclient.py:1\n  /Users/deepakprakash/Documents/StockBOT/stockBOT-backend/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: [REDACTED_URL]\n- generated xml file: /var/folders/47/jrgc3gv10ll95b65_wlnm3yr0000gn/T/stockbot-phase10-djcbm356/database.xml -\n=========================== short test summary info ============================\nFAILED tests/live/test_option_admission_postgres.py::test_authenticated_start_admits_exact_draft_and_restores_without_a_fake_fill[False]\nFAILED tests/live/test_option_admission_postgres.py::test_authenticated_start_admits_exact_draft_and_restores_without_a_fake_fill[True]\nFAILED tests/live/test_option_admission_postgres.py::test_worker_rechecks_evidence_after_the_http_request[archived-EXPANDED_DRAFT_IDENTITY_INVALID]\nFAILED tests/live/test_option_admission_postgres.py::test_worker_rechecks_evidence_after_the_http_request[capture-EXPANDED_CAPTURE_IDENTITY_INVALID]\nFAILED tests/live/test_option_creation_postgres.py::test_draft_is_atomic_retryable_pinned_and_rejects_fixture_capture[False]\nFAILED tests/live/test_option_creation_postgres.py::test_draft_is_atomic_retryable_pinned_and_rejects_fixture_capture[True]\n6 failed, 1575 passed, 1 warning in 94.28s (0:01:34)",
+      "elapsed_ms": 103550,
+      "exit_code": 1,
+      "stage": "regression",
+      "status": "FAILED"
     },
     "ruff": {
-      "elapsed_ms": 110,
+      "elapsed_ms": 21,
       "exit_code": 0,
       "status": "PASSED"
     }

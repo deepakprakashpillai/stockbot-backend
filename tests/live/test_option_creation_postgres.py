@@ -77,7 +77,8 @@ def test_versions_have_durable_retries_and_owner_scoped_readback(postgres_factor
         )
 
 
-def draft_case(factory, monkeypatch, shadow, *, current_day=False):
+def draft_inputs(factory, monkeypatch, shadow, *, current_day=False):
+    """Owned version, saved preparation and four approved policies; no draft is posted."""
     install_receipts(factory)
     client = db_client(factory)
     _, version = make_version(client, shadow)
@@ -139,6 +140,11 @@ def draft_case(factory, monkeypatch, shadow, *, current_day=False):
             "instrument_manifest_id": str(policies[PolicyKind.INSTRUMENT_MANIFEST].id),
             "paper_policy_id": str(policies[PolicyKind.PAPER].id),
         }
+    return client, body, version
+
+
+def draft_case(factory, monkeypatch, shadow, *, current_day=False):
+    client, body, version = draft_inputs(factory, monkeypatch, shadow, current_day=current_day)
     headers = {**HEADERS, "Idempotency-Key": "draft-once"}
     response = client.post("/api/v1/option-trials", json=body, headers=headers)
     assert response.status_code == 201, response.text
@@ -193,3 +199,60 @@ def test_draft_is_atomic_retryable_pinned_and_rejects_fixture_capture(
     with factory() as session:
         assert session.get_one(LiveTrialSession, trial_id).state == "CREATED"
         assert session.get_one(LiveTrialCommand, command_id).status == "REJECTED"
+
+
+def test_preflight_discovers_exactly_the_policies_draft_creation_accepted(
+    postgres_factory, monkeypatch
+):
+    factory = postgres_factory
+    # Discovery is independent of whether the fixture expiry is still in the future.
+    client, body, _ = draft_inputs(factory, monkeypatch, False)
+    with factory.begin() as session:
+        now = session.scalar(select(func.clock_timestamp()))
+        decoys = (
+            # Pins other strategy rules.
+            (PolicyKind.FEATURE, {"strategy_policy_hash": "f" * 64}, False, now),
+            # Approval is in the future.
+            (
+                PolicyKind.PAPER,
+                {"version": "later", "max_quote_age_ms": 30000},
+                False,
+                now + timedelta(hours=1),
+            ),
+            # Different quote-age rule from the frozen specification.
+            (PolicyKind.PAPER, {"version": "other", "max_quote_age_ms": 5000}, False, now),
+        )
+        for kind, value, fixture, approved in decoys:
+            session.add(
+                LivePolicy(
+                    kind=kind.value,
+                    version="controlled-decoy",
+                    body=value,
+                    body_hash=canonical_hash(value),
+                    fixture_only=fixture,
+                    approval_identity="Controlled SQL fixture, not production approval",
+                    approval_source="test only",
+                    approval_at=approved,
+                )
+            )
+    preflight = {
+        "preparation_id": body["preparation_id"],
+        "model": "MODEL6",
+        "configuration": "6A",
+        "expiry": "2026-12-01",
+    }
+    response = client.post(
+        "/api/v1/option-trials/preflight", json=preflight, headers={"Origin": HEADERS["Origin"]}
+    )
+    assert response.status_code == 200, response.text
+    candidates = response.json()["policy_candidates"]
+    assert candidates["selection"] == {
+        "feature_policy_id": body["feature_policy_id"],
+        "calendar_policy_id": body["calendar_policy_id"],
+        "instrument_manifest_id": body["instrument_manifest_id"],
+        "paper_policy_id": body["paper_policy_id"],
+    }
+    assert [row["id"] for row in candidates["paper"]] == [body["paper_policy_id"]]
+    readiness = response.json()["readiness"]
+    assert not any(code.startswith("NO_APPROVED_") for code in readiness["blocking"])
+    assert response.json()["can_start"] is False

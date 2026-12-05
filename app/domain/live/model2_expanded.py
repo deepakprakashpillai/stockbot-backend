@@ -9,10 +9,11 @@ from pydantic import TypeAdapter
 
 from app.domain.live.algorithm import IntentAction, State
 from app.domain.live.events import InputKind, InputOrigin
-from app.domain.live.expiry_condors import CondorSelection, _nearest
+from app.domain.live.expiry_condors import CondorSelection, _nearest, select_condor_partner
 from app.domain.live.model6 import Model6Adapter, Model6State
 from app.domain.live.option_contracts import DailyOptionMaster
 from app.domain.live.option_inputs import OptionEntryInputs
+from app.domain.live.option_marks import STOP_SHADOW_TAG, StopShadow, observe_shadow, stop_reading
 from app.domain.live.option_strategy import (
     BasketRequest,
     EntryAcceptance,
@@ -23,6 +24,18 @@ from app.domain.live.option_strategy import (
     OptionPosition,
     OptionTransition,
     StrategyBinding,
+)
+from app.domain.live.partner_risk import (
+    calendar_session_hours,
+    feed_gap_due,
+    record_risk_result,
+    risk_gate,
+    with_resume_alert,
+)
+from app.domain.live.strike_rules import (
+    STRIKE_RULES_PARTNER_2026_12_05,
+    StrikeRules,
+    require_strike_rules,
 )
 from app.domain.live.values import canonical_hash
 from app.domain.model2.approved_specification import approved_specification_digest
@@ -45,8 +58,16 @@ POLICY_VERSION = "model2-expanded-nifty-controlled-v1-draft1"
 
 
 def select_expanded_model2_nifty(
-    master: DailyOptionMaster, *, expiry: date, spot: Decimal, vix: Decimal, configuration: str
+    master: DailyOptionMaster,
+    *,
+    expiry: date,
+    spot: Decimal,
+    vix: Decimal,
+    configuration: str,
+    rules: StrikeRules | None = None,
 ) -> CondorSelection:
+    """``rules=STRIKE_RULES_PARTNER_2026_12_05`` opts into partner decision D03 (unlisted strikes)."""
+    partner = require_strike_rules(rules)
     if (
         master.index != OptionIndex.NIFTY
         or master.session_date >= expiry
@@ -67,6 +88,16 @@ def select_expanded_model2_nifty(
     )
     if vix > 28:
         return result.model_copy(update={"reason": "VIX_LIMIT"})
+    if partner:
+        # The legacy target already rounds ties away from spot; only listing differs.
+        return select_condor_partner(
+            master,
+            expiry,
+            result,
+            Decimal(call_target),
+            Decimal(put_target),
+            Decimal(200 if configuration == "primary_200" else 150),
+        )
     call, put = (
         _nearest(master, expiry, Decimal(call_target), "CE"),
         _nearest(master, expiry, Decimal(put_target), "PE"),
@@ -89,6 +120,14 @@ def select_expanded_model2_nifty(
             ),
             "substituted_shorts": call.strike != call_target or put.strike != put_target,
         }
+    )
+
+
+def basket_width(basket: OptionBasket) -> Decimal:
+    """Widest short-to-wing distance of the actual four-leg basket."""
+    return max(
+        abs(basket.legs[1].strike - basket.legs[0].strike),
+        abs(basket.legs[3].strike - basket.legs[2].strike),
     )
 
 
@@ -177,6 +216,10 @@ class ExpandedModel2Adapter(Model6Adapter):
     configurations = ("primary_200", "alternative_150")
     shadow_configurations = ("alternative_150",)
     signal_namespace = "stockbot:model2-expanded:"
+    # Legacy controls refuse an entry whose risk budget fails; scaled partner adapters only log it.
+    enforce_entry_budget = True
+    fo_segment = "NSE_FO"
+    halt_on_non_open_status = False  # partner policies treat any mid-session non-open as a halt
 
     def __init__(
         self,
@@ -260,6 +303,7 @@ class ExpandedModel2Adapter(Model6Adapter):
             spot=inputs.spot.value,
             vix=inputs.vix.value,
             configuration=current.binding.scope.configuration,
+            rules=self.strike_rules,
         )
         updated = current.model_copy(update={"condor_selection": selected})
         if selected.basket is None:
@@ -306,13 +350,14 @@ class ExpandedModel2Adapter(Model6Adapter):
             if current.condor_selection is None or current.condor_selection.basket is None:
                 raise ValueError("Expanded entry has no selected contracts")
             basket = current.condor_selection.basket
-            width = Decimal(200 if current.binding.scope.configuration == "primary_200" else 150)
+            # Widest wing actually used: equals the fixed width unless D03 substituted a wing.
+            width = basket_width(basket)
             budget = risk_budget(
                 width - Decimal(str(context["entry_credit_points"])),
                 basket.legs[0].lot_size,
                 risk_state.starting_capital,
             )
-            if budget.reason is not None:
+            if budget.reason is not None and self.enforce_entry_budget:
                 raise ValueError("Expanded entry failed inherited risk validation before commit")
             current = current.model_copy(update={"entry_budget": budget})
         if (
@@ -327,6 +372,19 @@ class ExpandedModel2Adapter(Model6Adapter):
             current = current.model_copy(update={"risk": risk, "risk_result": result})
         return current
 
+    def _left_open_status(self, frame: OptionFrame, at: datetime, trading_day: bool) -> bool:
+        """Upstox never sends HALTED: a provider-sent non-open F&O status mid-session is a halt.
+
+        Only statuses the provider actually sent count; normal open/close transitions fall
+        outside 09:16-15:24 and an absent or unknown status never exits.
+        """
+        status = frame.event.payload.get("segment_status", {}).get(self.fo_segment)
+        return (
+            trading_day
+            and status in NON_OPEN_SEGMENT_STATUSES
+            and HALT_WINDOW[0] <= at.time() <= HALT_WINDOW[1]
+        )
+
     def manage_position(
         self, current: Model6State, frame: OptionFrame, position: OptionPosition
     ) -> OptionTransition | None:
@@ -337,14 +395,24 @@ class ExpandedModel2Adapter(Model6Adapter):
             frame.event.available_at.astimezone(EXCHANGE_ZONE),
         )
         expiry, reasons = current.binding.scope.expiry, []
+        session = frame.calendar.calendar.session(at.date()) if frame.calendar else None
         halted = (
             frame.event.kind == InputKind.MARKET_STATUS
             and frame.event.origin == InputOrigin.WS_UPDATE
-            and frame.event.payload.get("segment_status", {}).get("NSE_FO") == "HALTED"
+            and (
+                frame.event.payload.get("segment_status", {}).get(self.fo_segment) == "HALTED"
+                or (
+                    self.halt_on_non_open_status
+                    and self._left_open_status(frame, at, session is not None)
+                )
+            )
         )
-        if current.vix_emergency_triggered or halted:
+        if (
+            current.vix_emergency_triggered
+            or halted
+            or getattr(current, "feed_gap_emergency", False)
+        ):
             reasons.append("EMERGENCY")
-        session = frame.calendar.calendar.session(at.date()) if frame.calendar else None
         opened = (
             session is not None
             and session.opens_at is not None
@@ -421,10 +489,160 @@ class ExpandedModel2Adapter(Model6Adapter):
         )
 
 
+# Upstox MarketStatus values other than NORMAL_OPEN; a halt is one of them mid-session.
+NON_OPEN_SEGMENT_STATUSES = frozenset(
+    {"PRE_OPEN_START", "PRE_OPEN_END", "NORMAL_CLOSE", "CLOSING_START", "CLOSING_END"}
+)
+HALT_WINDOW = (time(9, 16), time(15, 24))
+PARTNER_POLICY_VERSION = "model2-expanded-nifty-controlled-v1-partner-2026-12-05"
+PARTNER_STATE_SCHEMA = "stockbot.model2-expanded-nifty-state.v2"
+PARTNER_ADAPTER_IDENTITY = (OptionModel.MODEL2, CODE_VERSION, "partner-2026-12-05-v1")
+PARTNER_POLICY_HASH = canonical_hash(
+    {
+        "version": PARTNER_POLICY_VERSION,
+        "decisions": {"D01": "MID_TRIGGER_BIDASK_SHADOW", "D05": "NIFTY_ENFORCED"},
+        "source": "partner-review/2026-12-05-expanded-paper-decisions-D01-D06",
+        "legacy_specification": approved_specification_digest(),
+        "requirements": "index-options-paper-v1-draft1",
+        "starting_capital": "500000",
+        "minimum_credit": "12",
+        "hard_maximum_loss": "12500",
+        "daily_loss_inr": "7500",
+        "monthly_loss_inr": "20000",
+        "streak": "3_LOSSES_SKIP_2_CYCLES_AUTO_RESUME",
+        "risk_scope": "PER_MODEL_PER_INDEX",
+        "strike_rules": STRIKE_RULES_PARTNER_2026_12_05,
+        "trigger_basis": "MID",
+        "evaluate_only_when_all_legs_two_sided": True,
+        "shadow": STOP_SHADOW_TAG,
+        "vix_emergency": "RISE_15_PERCENT_VS_30_MINUTES_EARLIER_SAME_SESSION_VIX_GAP_LOGGED",
+        "retry_inputs": "NEXT_COMPLETED_CANDLE",
+        "feed_gap_exit": True,
+        "feed_gap_minutes": 10,
+        "feed_gap_counts": "MARKET_HOURS_ONLY",
+        "market_halt": "MID_SESSION_NON_OPEN_FO_STATUS_0916_1524",
+        "resume_alert": "LOSS_STREAK_RESUMED",
+        "late_settlement_booking": "CLAMPED_TO_EXPIRY_SESSION",
+    }
+)
+# A missing completed bar is a VIX_GAP only after the provider had time to deliver it.
+VIX_GAP_GRACE = timedelta(minutes=3)
+
+
+class ExpandedModel2PartnerState(ExpandedModel2State):
+    feed_gap_emergency: bool = False
+    feed_gap_handled_sequence: int | None = None
+    vix_gap_window: datetime | None = None
+    vix_gap_logged: datetime | None = None
+    stop_shadow: StopShadow = StopShadow()
+    pause_ended: bool = False  # the previous cycle consumed the last paused cycle
+    pause_resumed: bool = False  # LOSS_STREAK_RESUMED was raised for this cycle
+
+
+class ExpandedModel2PartnerAdapter(ExpandedModel2Adapter):
+    """Partner-approved NIFTY expanded Model 2 (D01 mid stop, D05 limits and exits)."""
+
+    adapter_identity = PARTNER_ADAPTER_IDENTITY
+    state_schema = PARTNER_STATE_SCHEMA
+    state_model: ClassVar[type[Model6State]] = ExpandedModel2PartnerState
+    policy_version = PARTNER_POLICY_VERSION
+    policy_hash = PARTNER_POLICY_HASH
+    strike_rules = STRIKE_RULES_PARTNER_2026_12_05
+    current_policy = True
+    halt_on_non_open_status = True
+
+    def __init__(self, artifact_hash: str) -> None:
+        Model6Adapter.__init__(self, artifact_hash)
+
+    def initialize(self, binding: StrategyBinding) -> State:
+        return Model6Adapter.initialize(self, binding)
+
+    def entry_gate(
+        self, current: Model6State, frame: OptionFrame
+    ) -> tuple[Model6State, bool, str | None]:
+        return risk_gate(current, frame)
+
+    def prepare_state(self, current: Model6State, frame: OptionFrame) -> Model6State:
+        if not isinstance(current, ExpandedModel2PartnerState):
+            raise ValueError("Invalid expanded Model 2 state")
+        if current.risk is None:
+            return current  # No entry has passed the risk gate yet.
+        context = frame.execution.read() if frame.execution else {}
+        held = context.get("open_position_id") == str(current.signal_id)
+        # Book a closed result first, clamped to the expiry session if settled late.
+        current = record_risk_result(current, context)
+        current = super().prepare_state(current, frame)
+        assert isinstance(current, ExpandedModel2PartnerState)
+        if held:
+            due = feed_gap_due(
+                context,
+                current.feed_gap_handled_sequence,
+                calendar_session_hours(frame.calendar),
+            )
+            if due is not None:
+                current = current.model_copy(
+                    update={"feed_gap_emergency": True, "feed_gap_handled_sequence": due}
+                )
+            current = self._vix_gap(current, frame)
+        return current
+
+    @staticmethod
+    def _vix_gap(
+        current: ExpandedModel2PartnerState, frame: OptionFrame
+    ) -> ExpandedModel2PartnerState:
+        at = frame.event.available_at.astimezone(EXCHANGE_ZONE)
+        end = at.replace(minute=at.minute // 5 * 5, second=0, microsecond=0)
+        if (
+            current.vix_rise is not None
+            or frame.market is None
+            or (end - timedelta(minutes=30)).time() < time(9, 20)
+            or at - end < VIX_GAP_GRACE
+            or current.vix_gap_window == end
+        ):
+            return current
+        return current.model_copy(update={"vix_gap_window": end})
+
+    def reduce(
+        self, state: State, frame: OptionFrame, position: OptionPosition | None
+    ) -> OptionTransition:
+        return with_resume_alert(state, super().reduce(state, frame, position), self.state_model)
+
+    def manage_position(
+        self, current: Model6State, frame: OptionFrame, position: OptionPosition
+    ) -> OptionTransition | None:
+        if not isinstance(current, ExpandedModel2PartnerState):
+            raise ValueError("Invalid expanded Model 2 state")
+        context = frame.execution.read() if frame.execution else {}
+        reading = stop_reading(context, frame.event.sequence)
+        reasons: tuple[str, ...] = ()
+        pre = current
+        if current.vix_gap_window != current.vix_gap_logged:
+            pre = current.model_copy(update={"vix_gap_logged": current.vix_gap_window})
+            reasons = ("VIX_GAP",)
+        if reading is not None and not current.exit_requested:
+            shadow, first = observe_shadow(
+                current.stop_shadow,
+                reading,
+                sequence=frame.event.sequence,
+                at=frame.event.available_at,
+            )
+            pre = pre.model_copy(update={"stop_shadow": shadow})
+            reasons = (*reasons, STOP_SHADOW_TAG) if first else reasons
+        result = super().manage_position(pre, frame, position)
+        if result is None:
+            if pre is current:
+                return None
+            return OptionTransition(state_json=pre.state().body, reasons=reasons)
+        return result.model_copy(update={"reasons": (*reasons, *result.reasons)[:16]})
+
+
 def expanded_model2_input_deadline(state: State) -> datetime | None:
-    if state.schema != STATE_SCHEMA:
+    if state.schema == PARTNER_STATE_SCHEMA:
+        saved: ExpandedModel2State = ExpandedModel2PartnerState.model_validate(state.read())
+    elif state.schema == STATE_SCHEMA:
+        saved = ExpandedModel2State.model_validate(state.read())
+    else:
         return None
-    saved = ExpandedModel2State.model_validate(state.read())
     return (
         saved.scheduled_at + timedelta(seconds=60)
         if saved.phase in {"INPUTS", "RETRY"} and saved.scheduled_at

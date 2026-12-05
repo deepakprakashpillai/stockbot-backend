@@ -1,8 +1,41 @@
 # Expanded paper backend — frontend handoff
 
+## Contract 1.2.0 — partner decisions D01–D06 resolved, 5 December 2026
+
+The partner answered D01–D06 on 5 December 2026 ([decision record](../../docs/partner-review/2026-12-05-expanded-paper-decisions-D01-D06.md)). Contract changes are additive; `info.version` moves to 1.2.0 and the response version is unchanged.
+
+- `GET /catalogue`: every `pending_decisions` row is now `status: "RESOLVED"` with new fields `resolved_on` (`2026-12-05`) and `record` (path of the decision record).
+- `GET /setups`: `pending_decisions` is `[]` everywhere. Preflight no longer emits `D0x_UNRESOLVED`; those codes stay in the catalogue only so older sessions read correctly.
+- Sensex and Bank Nifty preflight now always includes `SCALED_REAL_FEED_ADMISSION_PENDING_ACCESS_AND_DATA`: BSE access and data checks are still outstanding, which is not a partner decision. Their adapters remain unregistered for real feed.
+- New reason codes (all in the catalogue): `STRIKE_SUB`, `OVERLAP_M2`, `R_DEFAULT`, `STOP_SHADOW_BIDASK`, `VIX_GAP`, `SKIP_MARGIN`, `MAXLOSS_OVER`, `WOULD_PAUSE_DAILY`, `WOULD_PAUSE_MONTHLY`, `WOULD_PAUSE_STREAK`, `WAITING_FOR_DAILY_RATIO`, `WAITING_FOR_PRIOR_CYCLE_RESULT`, `SCALED_MODEL2_ENTRY_SELECTED`, `SCALED_MODEL4_ENTRY_SELECTED`. `WOULD_PAUSE_*` and `MAXLOSS_OVER` are logged-only flags (no trade was blocked); show them as warnings, not skips. `STOP_SHADOW_BIDASK` is a shadow measurement, never an exit.
+- `EntryAcceptance` (inside basket requests) gains optional `margin_multiple` and `maximum_margin_inr`.
+- `GET /{id}/report` gains optional `open_margin`: owner-wide total margin of open simulated positions on the checkpoint day, by basis (`ASSUMED` or provider), with per-position rows (`RECORDED`, `DERIVED` or `MISSING` source). `audit.csv` ends with an `open_margin_total` row plus one `open_margin_position` row per open position (D06).
+- `LOSS_STREAK_RESUMED` is an operator alert raised once when trading resumes after a loss-streak pause (D05). Model 5 on NIFTY also has a partner version now.
+- The assessment request's baseline rows accept an optional `maximum_loss_inr`. For partner policies the baseline is replayed through the same loss limits and pauses (Section 18), and paused cycles that paper also skipped count as matched (`baseline_pauses` in the result).
+- NIFTY setups for Models 2, 4, 6 and the monthly hedge now report the partner policy versions (suffix `-partner-2026-12-05`). Older versions stay registered so saved sessions replay unchanged.
+
+## Contract 1.1.0 additions — 5 December 2026
+
+These close the gaps the frontend agent recorded in `stockBOT-frontend/docs/expanded-paper-contract-gaps.md`. All changes are additive: existing fields keep their names and meaning, the response version stays `stockbot.expanded-paper-api.v1`, and the contract `info.version` moves from 1.0.0 to 1.1.0.
+
+| Gap | What changed |
+| --- | --- |
+| 1. Policy IDs could not be discovered | `POST /preflight` now returns `policy_candidates`: approved, non-fixture FEATURE / CALENDAR / INSTRUMENT_MANIFEST / PAPER policies that pass the same checks draft creation applies, newest approval first. `selection` holds the four draft field values when exactly one candidate exists per kind; otherwise it is null and the operator chooses from the lists. Draft creation still revalidates. |
+| 2. Preflight never said ready | `POST /preflight` now returns `readiness`: `eligible`, `blocking` (every blocker that can be checked now, plus `NO_APPROVED_<KIND>_POLICY` when a kind has no candidate) and `deferred_to_start` (checks that can only run at capture-time admission). `can_create`/`can_start` remain always false and are marked deprecated. `eligible` is not a start authorization; START is revalidated at the capture barrier. (Since 1.2.0 no D01–D06 blocker is emitted.) |
+| 3. Open-object payloads | Typed schemas: preparation items (`OptionPreparationSummary`), decision rows (`OptionDecision`, now with `available_at`), audit events (`OptionAuditEvent`; `payload` remains event-specific), report `fills`/`positions`/`ledger`/`settlements` (`OptionFillRecord` etc.), `measurement` (`OptionMeasurement`) and `assessment` (`OptionAssessment`). Record schemas allow extra fields so future columns do not break clients. Measurement distribution values (gap, spread, quantity) are now decimal strings like every other amount. |
+| 4. No reason-code catalogue | `GET /catalogue` lists reason codes with a category and a one-line summary. It is descriptive only: show any unknown code verbatim. |
+| 5. No replay marker | Every trial summary now carries `provenance`: `SYNTHETIC` (controlled fixture) or `REAL_FEED` (bound to provider capture). Replays are read-only diagnostics and are never saved as sessions, so `REPLAY` cannot occur in this API. |
+| 6. No candle history | `GET /{id}/candles?from_day=YYYY-MM-DD&to_day=YYYY-MM-DD&series=SPOT` (or `VIX`) returns committed provider-completed index bars for the session's prepared spot or VIX key, latest revision per bar start, through the evaluated cursor. Ranges are at most 31 days and 5,000 rows (`truncated` flags the cap). `instrument_key` is null and `items` empty when the session has no market preparation. Bars without full OHLC are counted in `incomplete_bars_skipped`, never invented. |
+| 7. Pending decisions were bare IDs | `GET /catalogue` returns `pending_decisions` with title, what each blocks, and status (all six `RESOLVED` since contract 1.2.0). `/setups` returns the bare IDs, now empty. |
+| 8. Frontend pinned contract | Frontend-side: re-pin `contracts/paper-trial/expanded-api-v1.json` and regenerate types. The legacy 0.1.3/0.2.0 contract is unchanged. |
+| 9. No seed path for open-position sessions | Not added. Holding states are exercised by the backend's PostgreSQL fixtures; a production seed path would bypass the approval/admission rules. Keep fixture-based frontend tests for those states. |
+
+**Verification, 5 December 2026.** `python -m scripts.verify_expanded_paper` with a disposable Docker PostgreSQL: lint, format, Mypy and the local suite passed (1,314 passed, 100 database-only skips); the database run had **1,408 passed and 6 failed**, so the packet reads FAILED. The 6 failures are a pre-existing date dependency, not this change: they create drafts or run real START admission for the fixture expiry of 1 December 2026, which production code now correctly rejects as expired. The committed code `7777846` fails the same tests today. Another 38 fixtures failed for the same reason because a test helper stamped START with the real clock; the helpers now use a clock clamped to 20 November 2026, a test-only change. Making the remaining 6 durable needs the controlled preparation fixture regenerated relative to the current date.
+
+
 26 November 2026. Integrate against the current `stockBOT-backend` working tree at `/Users/deepakprakash/Documents/StockBOT/stockBOT-backend`, based on commit `25ba7d658730eafc8d8595e60982431c68989cf0`. That commit alone does not contain the uncommitted/untracked implementation. Preserve this working tree. The frontend remains the separate `stockBOT-frontend` checkout; this work did not modify it.
 
-Use [expanded-api-v1.json](../contracts/paper-trial/expanded-api-v1.json) and its [checksum](../contracts/paper-trial/expanded-api-v1.sha256), rather than replacing the historical Model 2 contract. Current contract SHA-256: `a2d232bd354a18412b7d7945725399a2da63a0f51acfcd934f3684a2952c6dda`. Response version: `stockbot.expanded-paper-api.v1`. The running `/openapi.json` includes both API families. There are twenty expanded paths. [Phase 9](paper-trial/phase-9.md) records semantics and remaining acceptance work.
+Use [expanded-api-v1.json](../contracts/paper-trial/expanded-api-v1.json) and its [checksum](../contracts/paper-trial/expanded-api-v1.sha256), rather than replacing the historical Model 2 contract. Current contract SHA-256: `f0e3b6918a8dd852ba9dc03023c53b37e4199e89c270c23ea9d291b1336873c4` (contract version 1.2.0, 5 December 2026; see [1.2.0](#contract-120--partner-decisions-d01d06-resolved-5-december-2026) and [1.1.0 additions](#contract-110-additions--5-december-2026)). Response version: `stockbot.expanded-paper-api.v1`. The running `/openapi.json` includes both API families. There are 22 expanded paths. [Phase 9](paper-trial/phase-9.md) records semantics and remaining acceptance work.
 
 ## Local startup
 
@@ -103,7 +136,7 @@ Execution status distinguishes WAITING, ENTRY_PENDING, OPEN, EXIT_PENDING, AWAIT
 
 Schedule `actions` come from the immutable pinned calendar, including skip reasons and sourced holiday/special-session behavior. `next_calendar_action_at` is a descriptive calendar action, independent of lifecycle/quote eligibility. It excludes another entry while holding and completed cycles. It can be null without implying an error. `timers` identify activation, recheck, entry/retry/input deadlines, exit alert and settlement eligibility where known; `overdue` and `lifecycle_enabled` are separate. An exit alert is not an exit deadline. Paused holdings retain settlement eligibility. Missing controlled calendars return UNAVAILABLE rather than guessed dates. A current preparation and actual capture-time checks still govern execution.
 
-This expanded API does not add a new public candle-history endpoint. Reuse the existing chart/backend market-data integration where applicable; do not synthesize price candles from decision timestamps or use a server token in browser requests. The status panel, decisions, trades and reports can integrate independently of chart work.
+Use `GET /{id}/candles` (contract 1.1.0) for committed index candles; do not synthesize price candles from decision timestamps or use a server token in browser requests. The status panel, decisions, trades and reports can integrate independently of chart work.
 
 Label the screen **Provisional paper simulation** and retain fixture/shadow labels. `counted_trial=false` remains explicit. Feed RECEIVING is a scoped transport observation, not execution approval. Use a neutral empty state for no prepared setup or no trade; do not imply a missed entry is an application fault.
 

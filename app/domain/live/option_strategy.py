@@ -8,7 +8,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol, Self, cast
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 from app.domain.live.algorithm import IntentAction, State
 from app.domain.live.errors import LiveDomainError
@@ -140,6 +140,20 @@ class EntryAcceptance(FrozenModel):
     maximum_debit_points: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
     maximum_loss_inr: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
     flag_maximum_loss_above_inr: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
+    # Partner D06 margin check (optional; omitted from the serialized form when unused so
+    # earlier requests keep their exact serialization): margin = maximum loss x multiple,
+    # labelled ASSUMED, and the entry is skipped when it exceeds ``maximum_margin_inr``.
+    margin_multiple: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
+    maximum_margin_inr: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: Any) -> Any:
+        data = handler(self)
+        if isinstance(data, dict):
+            for name in ("margin_multiple", "maximum_margin_inr"):
+                if data.get(name) is None:
+                    data.pop(name, None)
+        return data
 
     @model_validator(mode="after")
     def matching_limits(self) -> Self:
@@ -148,6 +162,8 @@ class EntryAcceptance(FrozenModel):
             and (self.minimum_credit_points is None or self.maximum_debit_points is not None)
         ) or (self.kind == "DEBIT" and self.minimum_credit_points is not None):
             raise ValueError("Entry limits must match the credit/debit structure")
+        if (self.margin_multiple is None) != (self.maximum_margin_inr is None):
+            raise ValueError("Margin multiple and margin cap are set together")
         return self
 
 

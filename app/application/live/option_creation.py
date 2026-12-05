@@ -15,6 +15,7 @@ from app.db.models.live import LivePolicy, LivePolicyInstrument
 from app.db.models.option_market import OptionMarketPreparation
 from app.db.repositories.live import create_trial
 from app.db.repositories.option_strategy import bind_option_strategy
+from app.domain.live.errors import LiveDomainError
 from app.domain.live.model6 import Model6Adapter
 from app.domain.live.option_parameters import ExpandedParameters
 from app.domain.live.option_strategy import StrategyBinding, StrategyScope
@@ -40,6 +41,8 @@ def selected_adapter(parameters: ExpandedParameters) -> Model6Adapter:
         and isinstance(adapter, Model6Adapter)
         and parameters.index in adapter.indices
     ]
+    # Older versions stay registered for replay; new sessions use the current policy.
+    candidates = [a for a in candidates if getattr(a, "current_policy", False)] or candidates
     if len(candidates) != 1:
         raise ValueError("Exact expanded adapter is unavailable or ambiguous")
     adapter = candidates[0]
@@ -149,6 +152,94 @@ def create_parameter_version(
     }
 
 
+MAX_POLICY_CANDIDATES = 200
+
+
+def policy_rejection(
+    session: Session,
+    kind: PolicyKind,
+    policy: LivePolicy,
+    *,
+    strategy_policy_hash: str | None,
+    preparation: OptionMarketPreparation,
+    now: datetime,
+) -> str | None:
+    """Return why an already snapshot-validated policy cannot define this draft, or None."""
+    if policy.approval_at is None or policy.approval_at > now:
+        return "Policy approval is not yet available"
+    if kind == PolicyKind.FEATURE:
+        if (
+            strategy_policy_hash is None
+            or policy.body.get("strategy_policy_hash") != strategy_policy_hash
+        ):
+            return "Feature policy does not pin the selected strategy rules"
+    elif kind == PolicyKind.CALENDAR:
+        if policy.body != preparation.body["calendar"]:
+            return "Calendar policy differs from the sourced preparation"
+    elif kind == PolicyKind.PAPER:
+        if OptionPaperPolicy.model_validate(policy.body).max_quote_age_ms != 30000:
+            return "Expanded provisional quote-age policy differs from the frozen rules"
+    elif kind == PolicyKind.INSTRUMENT_MANIFEST:
+        identifiers = sorted(
+            str(value)
+            for value in session.scalars(
+                select(LivePolicyInstrument.instrument_snapshot_id).where(
+                    LivePolicyInstrument.policy_id == policy.id
+                )
+            ).all()
+        )
+        if (
+            identifiers != sorted(preparation.body["instrument_snapshot_ids"])
+            or policy.body.get("instrument_snapshot_ids") != identifiers
+        ):
+            return "Manifest differs from the preparation contracts"
+    return None
+
+
+def approved_policy_candidates(
+    session: Session,
+    *,
+    strategy_policy_hash: str | None,
+    preparation: OptionMarketPreparation,
+    now: datetime,
+) -> dict[PolicyKind, list[LivePolicy]]:
+    """Approved real-trial policies that would pass draft validation, newest approval first.
+
+    Read-only discovery; draft creation still revalidates every selected identity.
+    """
+    result: dict[PolicyKind, list[LivePolicy]] = {}
+    for kind in PolicyKind:
+        rows = session.scalars(
+            select(LivePolicy)
+            .where(
+                LivePolicy.kind == kind.value,
+                LivePolicy.fixture_only.is_(False),
+                LivePolicy.approval_at.is_not(None),
+                LivePolicy.approval_at <= now,
+            )
+            .order_by(LivePolicy.approval_at.desc(), LivePolicy.id)
+            .limit(MAX_POLICY_CANDIDATES)
+        ).all()
+        matches = []
+        for policy in rows:
+            try:
+                validate_policy_snapshot(policy, expected_kind=kind, fixture_algorithm=False)
+                rejection = policy_rejection(
+                    session,
+                    kind,
+                    policy,
+                    strategy_policy_hash=strategy_policy_hash,
+                    preparation=preparation,
+                    now=now,
+                )
+            except (LiveDomainError, ValueError, KeyError, TypeError):
+                continue
+            if rejection is None:
+                matches.append(policy)
+        result[kind] = matches
+    return result
+
+
 def validate_draft_definition(
     session: Session,
     *,
@@ -187,29 +278,16 @@ def validate_draft_definition(
     for kind in PolicyKind:
         policy = policies[kind]
         validate_policy_snapshot(policy, expected_kind=kind, fixture_algorithm=False)
-        if policy.approval_at is None or policy.approval_at > now:
-            raise ValueError("Policy approval is not yet available")
-    if policies[PolicyKind.FEATURE].body.get("strategy_policy_hash") != adapter.policy_hash:
-        raise ValueError("Feature policy does not pin the selected strategy rules")
-    if policies[PolicyKind.CALENDAR].body != preparation.body["calendar"]:
-        raise ValueError("Calendar policy differs from the sourced preparation")
-    paper = policies[PolicyKind.PAPER]
-    if OptionPaperPolicy.model_validate(paper.body).max_quote_age_ms != 30000:
-        raise ValueError("Expanded provisional quote-age policy differs from the frozen rules")
-    manifest = policies[PolicyKind.INSTRUMENT_MANIFEST]
-    identifiers = sorted(
-        str(value)
-        for value in session.scalars(
-            select(LivePolicyInstrument.instrument_snapshot_id).where(
-                LivePolicyInstrument.policy_id == manifest.id
-            )
-        ).all()
-    )
-    if (
-        identifiers != sorted(preparation.body["instrument_snapshot_ids"])
-        or manifest.body.get("instrument_snapshot_ids") != identifiers
-    ):
-        raise ValueError("Manifest differs from the preparation contracts")
+        rejection = policy_rejection(
+            session,
+            kind,
+            policy,
+            strategy_policy_hash=adapter.policy_hash,
+            preparation=preparation,
+            now=now,
+        )
+        if rejection is not None:
+            raise ValueError(rejection)
     binding = StrategyBinding(
         scope=StrategyScope(
             owner=owner,

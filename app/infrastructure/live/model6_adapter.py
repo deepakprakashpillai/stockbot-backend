@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from app.domain.live import model6
-from app.domain.live.model6 import Model6Adapter
+from app.domain.live.model6 import Model6Adapter, Model6PartnerAdapter
 from app.domain.live.values import canonical_hash
 
 
@@ -29,3 +29,8 @@ def model6_artifact_hash() -> str:
 
 def model6_adapter() -> Model6Adapter:
     return model6.Model6Adapter(model6_artifact_hash())
+
+
+def model6_partner_adapter() -> Model6PartnerAdapter:
+    """NIFTY Model 6 with partner D03 strike rules; same lifecycle artifact as the earlier one."""
+    return Model6PartnerAdapter(model6_artifact_hash())

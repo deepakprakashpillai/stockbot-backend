@@ -17,6 +17,7 @@ from app.db.models.live import LiveTrialSession
 from app.db.models.option_strategy import OptionStrategyInstance
 from app.db.repositories.option_strategy import restore_option_strategy
 from app.infrastructure.live.option_audit_store import daily_rows
+from app.infrastructure.live.option_report_store import read_open_margin
 
 
 def main() -> int:
@@ -53,6 +54,7 @@ def main() -> int:
                         **binding.scope.model_dump(mode="json"),
                     },
                     max_rows=args.max_rows,
+                    open_margin=read_open_margin(session, args.owner, args.day),
                 )
             finally:
                 rows.close()

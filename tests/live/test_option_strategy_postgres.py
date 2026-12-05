@@ -31,6 +31,17 @@ from app.infrastructure.live.input_store import as_envelope
 from app.infrastructure.live.option_runtime import OptionRuntime
 from tests.live.test_option_strategy import EXPIRY, ScriptedAdapter, basket_for, binding_for
 
+# Controlled journals use hard-coded late-November 2026 market times. A START
+# barrier stamped with the real clock after those dates would sit later than the
+# fixture events, which the runtime correctly rejects as time going backwards.
+# Clamp helper-generated times to an epoch that precedes every fixture event;
+# before that epoch this is exactly the real clock.
+FIXTURE_EPOCH = datetime(2026, 11, 20, tzinfo=UTC)
+
+
+def fixture_clock() -> datetime:
+    return min(datetime.now(UTC), FIXTURE_EPOCH)
+
 
 def prepare_instance(
     factory,
@@ -164,12 +175,12 @@ def prepare_instance(
                                 (
                                     fixture_window[0]
                                     if fixture_window
-                                    else datetime.now(UTC) - timedelta(days=1)
+                                    else fixture_clock() - timedelta(days=1)
                                 ).isoformat(),
                                 (
                                     fixture_window[1]
                                     if fixture_window
-                                    else datetime.now(UTC) + timedelta(days=1)
+                                    else fixture_clock() + timedelta(days=1)
                                 ).isoformat(),
                             ],
                         }
@@ -192,7 +203,7 @@ def prepare_lease(factory):
                 id=stream,
                 provider="upstox",
                 runtime_epoch=epoch,
-                started_at=datetime.now(UTC),
+                started_at=fixture_clock(),
                 decoder_digest="a" * 64,
                 config_hash="b" * 64,
                 metadata_hash="c" * 64,
@@ -206,7 +217,7 @@ def prepare_lease(factory):
 
 def journal_event(factory, lease, *, command_id=None):
     with factory.begin() as session:
-        now = datetime.now(UTC)
+        now = fixture_clock()
         row = LiveInputEvent(
             stream_id=lease.stream,
             runtime_epoch=lease.epoch,

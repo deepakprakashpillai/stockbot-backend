@@ -1,5 +1,6 @@
 """Fan out committed inputs to independent, explicitly registered paper reducers."""
 
+import json
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -42,10 +43,18 @@ from app.domain.live.option_strategy import (
 )
 from app.domain.live.scaled_strategy import scaled_diagnostics, scaled_input_deadline
 from app.domain.live.values import canonical_hash, canonical_json
-from app.infrastructure.live.expiry_condor_adapters import model5_adapter
+from app.infrastructure.live.expiry_condor_adapters import (
+    model4_partner_adapter,
+    model5_adapter,
+    model5_partner_adapter,
+)
 from app.infrastructure.live.input_store import as_envelope
-from app.infrastructure.live.model6_adapter import model6_adapter
-from app.infrastructure.live.monthly_hedge_adapter import monthly_hedge_adapter
+from app.infrastructure.live.model2_expanded_adapter import expanded_model2_partner_adapter
+from app.infrastructure.live.model6_adapter import model6_adapter, model6_partner_adapter
+from app.infrastructure.live.monthly_hedge_adapter import (
+    monthly_hedge_adapter,
+    monthly_hedge_partner_adapter,
+)
 from app.infrastructure.live.option_admission import (
     AdmissionBlocked,
     admit_capture,
@@ -67,14 +76,57 @@ from app.infrastructure.live.paper_store import cancel_outstanding
 # the separate preflight/admission path below; registration is not activation.
 _model6 = model6_adapter()
 _hedge = monthly_hedge_adapter()
+_model6_partner = model6_partner_adapter()
+_hedge_partner = monthly_hedge_partner_adapter()
 _model5 = model5_adapter()
+_model5_partner = model5_partner_adapter()
+_model4 = model4_partner_adapter()
+_model2 = expanded_model2_partner_adapter()
 EXPANDED_ADAPTERS: Mapping[tuple[OptionModel, str, str], OptionStrategy] = MappingProxyType(
     {
         _model6.adapter_identity: _model6,
         _hedge.adapter_identity: _hedge,
+        _model6_partner.adapter_identity: _model6_partner,
+        _hedge_partner.adapter_identity: _hedge_partner,
         _model5.adapter_identity: _model5,
+        _model5_partner.adapter_identity: _model5_partner,
+        _model4.adapter_identity: _model4,
+        _model2.adapter_identity: _model2,
     }
 )
+
+_SELECTION_FIELDS = ("condor_selection", "selection", "hedge_selection")
+
+
+def _strike_subs(body: bytes) -> list[object]:
+    saved = json.loads(body)
+    for field in _SELECTION_FIELDS:
+        selection = saved.get(field)
+        if isinstance(selection, dict) and selection.get("strike_subs"):
+            return list(selection["strike_subs"])
+    return []
+
+
+def partner_diagnostics(
+    adapter: object, prior: bytes, updated: bytes, scaled: Mapping[str, object]
+) -> tuple[dict[str, object], tuple[str, ...]]:
+    """NIFTY partner visibility: stop shadow and strike substitutions in decision outputs.
+
+    Returns the extra outputs and the STRIKE_SUB reason the first time a selection shows one.
+    Scaled chains keep their own diagnostics.
+    """
+    if scaled or getattr(adapter, "strike_rules", None) is None:
+        return {}, ()
+    saved = json.loads(updated)
+    outputs: dict[str, object] = {}
+    if saved.get("stop_shadow") is not None:
+        outputs["stop_shadow"] = saved["stop_shadow"]
+    subs = _strike_subs(updated)
+    if subs:
+        outputs["strike_subs"] = subs
+    new = bool(subs) and not _strike_subs(prior)
+    return outputs, ("STRIKE_SUB",) if new else ()
+
 
 AUTOMATIC_RESTART_REASONS = (
     "RECOVERY_REQUIRED",
@@ -928,6 +980,16 @@ class OptionRuntime:
                     contracts=contracts,
                     calendar=calendar,
                 )
+            scaled = scaled_diagnostics(State(updated.state_schema, updated.state_json))
+            extra, extra_reasons = (
+                partner_diagnostics(adapter, prior.state_json, updated.state_json, scaled)
+                if not suspended
+                else ({}, ())
+            )
+            reasons = [
+                *output.reasons,
+                *(code for code in extra_reasons if code not in output.reasons),
+            ]
             if execution is not None:
                 if output.request is not None:
                     execution.stage(output.request, event, market)
@@ -938,14 +1000,15 @@ class OptionRuntime:
                 source_sequence=event.sequence,
                 ordinal=0,
                 decision_type="OPTION_STRATEGY_EVALUATION",
-                reason_codes=list(output.reasons),
+                reason_codes=reasons,
                 input_references={"trigger": event.sequence},
                 feature_references={
                     "observations": [row.sequence for row in observations],
                     "market_context_hash": market.digest if market else None,
                 },
                 outputs={
-                    **scaled_diagnostics(State(updated.state_schema, updated.state_json)),
+                    **scaled,
+                    **extra,
                     "identity_hash": binding.digest,
                     "scope": binding.scope.model_dump(mode="json"),
                     "fixture_only": binding.fixture_only,
@@ -957,7 +1020,7 @@ class OptionRuntime:
                 policy_digest=binding.policy_hash,
                 origin="FORWARD",
             )
-            decisions = [decision] if output.reasons or output.request is not None else []
+            decisions = [decision] if reasons or output.request is not None else []
             if execution is not None and execution.notices:
                 decisions.append(
                     LiveDecision(
@@ -996,10 +1059,12 @@ class OptionRuntime:
             )
             if execution is not None:
                 execution.persist(decision if output.request is not None else None)
+                # Strategy transition reasons that are operator alerts (for example the
+                # 3-loss pause ending) are queued with the execution notices.
                 record_operator_alerts(
                     session,
                     trial,
-                    execution.notices,
+                    [*reasons, *execution.notices],
                     source_sequence=event.sequence,
                     stream=event.stream_id,
                 )

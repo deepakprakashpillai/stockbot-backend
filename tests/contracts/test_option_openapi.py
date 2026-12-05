@@ -23,7 +23,7 @@ def test_expanded_contract_matches_runtime_and_preserves_frozen_public_document(
     )
     schema = json.loads(content)
     assert schema["security"] == [{"LocalSessionCookie": []}]
-    assert len(schema["paths"]) == 20
+    assert len(schema["paths"]) == 22
     for path in schema["paths"]:
         assert path.startswith("/api/v1/option-trials")
     assert not any("start" in path.lower() or "order" in path.lower() for path in schema["paths"])

@@ -4,10 +4,24 @@ from datetime import date
 from decimal import ROUND_FLOOR, Decimal, localcontext
 
 from app.domain.live.option_contracts import DailyOptionMaster, ListedOption
-from app.domain.live.option_strategy import FrozenModel, OptionBasket, OptionIndex, OptionModel
+from app.domain.live.option_strategy import OptionBasket, OptionIndex, OptionModel
+from app.domain.live.strike_rules import (
+    StrikeChoice,
+    StrikeRules,
+    StrikeSubEvidence,
+    StrikeSubMixin,
+    require_strike_rules,
+    round_short_strike,
+    round_wing_width,
+    strike_sub_evidence,
+    substitute_short,
+    substitute_wing,
+)
+
+SCALED_STRIKE_STEP = Decimal(100)
 
 
-class ScaledSelection(FrozenModel):
+class ScaledSelection(StrikeSubMixin):
     index: OptionIndex
     model: OptionModel
     configuration: str
@@ -60,7 +74,13 @@ def select_scaled_options(
     model: OptionModel,
     configuration: str,
     bank_ratio: Decimal | None = None,
+    rules: StrikeRules | None = None,
 ) -> ScaledSelection:
+    """``rules=STRIKE_RULES_PARTNER_2026_12_05`` opts into partner decision D03.
+
+    Without it the earlier fail-closed D03_* reasons apply unchanged.
+    """
+    partner = require_strike_rules(rules)
     shapes = {
         OptionModel.MODEL2: {
             "primary_200": ("0.008", "1", "1"),
@@ -123,6 +143,8 @@ def select_scaled_options(
         width = Decimal(100) if raw_width <= 100 else nearest_hundred(raw_width)
         if width is not None:
             width = max(Decimal(100), width)
+        if partner:
+            width = round_wing_width(raw_width, step=SCALED_STRIKE_STEP, minimum=SCALED_STRIKE_STEP)
         minimum = (
             spot
             * {
@@ -153,6 +175,9 @@ def select_scaled_options(
         minimum_credit=minimum,
         flag_maximum_loss_above=Decimal(12500) if model == OptionModel.MODEL2 else None,
     )
+    if partner:
+        assert width is not None
+        return _select_partner(master, expiry, result, width, raw_put, raw_call)
     if width is None:
         return result.model_copy(update={"reason": "D03_WING_ROUNDING_TIE"})
     if raw_put <= 0:
@@ -194,5 +219,105 @@ def select_scaled_options(
                 legs=(call.leg("SELL"), call_wing.leg("BUY"), put.leg("SELL"), wing.leg("BUY"))
             ),
             "substituted_anchor": put.strike != put_target or call.strike != call_target,
+        }
+    )
+
+
+def _strikes(master: DailyOptionMaster, expiry: date, kind: str) -> tuple[Decimal, ...]:
+    return tuple(
+        row.strike for row in master.contracts if row.expiry == expiry and row.option_type == kind
+    )
+
+
+def _row(
+    master: DailyOptionMaster, expiry: date, strike: Decimal | None, kind: str
+) -> ListedOption:
+    row = None if strike is None else master.exact(expiry, strike, kind)
+    if row is None:
+        raise ValueError("Substituted strike is not listed")
+    return row
+
+
+def _select_partner(
+    master: DailyOptionMaster,
+    expiry: date,
+    result: ScaledSelection,
+    width: Decimal,
+    raw_put: Decimal,
+    raw_call: Decimal | None,
+) -> ScaledSelection:
+    """Partner D03: ties away from spot, nearest-listed substitution, 2-step guard."""
+    step = SCALED_STRIKE_STEP
+    hedge = result.model == OptionModel.MONTHLY_HEDGE
+    result = result.model_copy(update={"width": width})
+    if raw_put <= 0:
+        return result.model_copy(update={"reason": "SKIP_STRIKE"})
+    evidence: list[StrikeSubEvidence] = []
+
+    def note(leg: str, choice: StrikeChoice) -> None:
+        item = strike_sub_evidence(leg, choice)
+        if item is not None:
+            evidence.append(item)
+
+    def fail(reason: str) -> ScaledSelection:
+        return result.model_copy(update={"reason": reason, "strike_subs": tuple(evidence)})
+
+    put_target = round_short_strike(raw_put, step, side="PUT")
+    if put_target <= 0:
+        return fail("SKIP_STRIKE")
+    puts = _strikes(master, expiry, "PE")
+    put_choice = substitute_short(puts, put_target, side="PUT", step=step)
+    note("LONG_PUT" if hedge else "SHORT_PUT", put_choice)
+    if put_choice.reason is not None:
+        return fail(put_choice.reason)
+    put_wing_choice = substitute_wing(
+        puts,
+        (put_choice.used or Decimal(0)) - width,
+        short=put_choice.used or Decimal(0),
+        side="PUT",
+        step=step,
+    )
+    note("WING_PUT", put_wing_choice)
+    if put_wing_choice.reason is not None:
+        return fail(put_wing_choice.reason)
+    put = _row(master, expiry, put_choice.used, "PE")
+    wing = _row(master, expiry, put_wing_choice.used, "PE")
+    if result.model in {OptionModel.MODEL6, OptionModel.MONTHLY_HEDGE}:
+        legs = (put.leg("BUY"), wing.leg("SELL")) if hedge else (put.leg("SELL"), wing.leg("BUY"))
+        return result.model_copy(
+            update={
+                "basket": OptionBasket(legs=legs),
+                "substituted_anchor": put_choice.substituted,
+                "strike_subs": tuple(evidence),
+            }
+        )
+    assert raw_call is not None
+    call_target = round_short_strike(raw_call, step, side="CALL")
+    calls = _strikes(master, expiry, "CE")
+    call_choice = substitute_short(calls, call_target, side="CALL", step=step)
+    note("SHORT_CALL", call_choice)
+    if call_choice.reason is not None:
+        return fail(call_choice.reason)
+    call_wing_choice = substitute_wing(
+        calls,
+        (call_choice.used or Decimal(0)) + width,
+        short=call_choice.used or Decimal(0),
+        side="CALL",
+        step=step,
+    )
+    note("WING_CALL", call_wing_choice)
+    if call_wing_choice.reason is not None:
+        return fail(call_wing_choice.reason)
+    call = _row(master, expiry, call_choice.used, "CE")
+    call_wing = _row(master, expiry, call_wing_choice.used, "CE")
+    if put.strike > call.strike:
+        return fail("INVALID_PROTECTIVE_STRUCTURE")
+    return result.model_copy(
+        update={
+            "basket": OptionBasket(
+                legs=(call.leg("SELL"), call_wing.leg("BUY"), put.leg("SELL"), wing.leg("BUY"))
+            ),
+            "substituted_anchor": put_choice.substituted or call_choice.substituted,
+            "strike_subs": tuple(evidence),
         }
     )

@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.application.live.option_execution_checkpoint import OptionExecutionCheckpoint
 from app.domain.live.algorithm import IntentAction
+from app.domain.live.baseline_pauses import BaselineCycle, ReplayedCycle, replay_baseline_pauses
 from app.domain.live.option_execution import OptionFill
 from app.domain.live.option_strategy import OptionModel, StrategyBinding
 from app.domain.live.values import canonical_hash
@@ -31,6 +32,14 @@ class HistoricalBaseline(BaseModel):
     exit_cost_points: Decimal | None
     net_pnl_inr: Decimal
     spot: Decimal | None = Field(default=None, gt=0)
+    # Partner D04: lets the comparison replay apply the Rs 12,500 skip and the pauses.
+    maximum_loss_inr: Decimal | None = Field(default=None, gt=0)
+
+    def dump(self) -> dict[str, Any]:
+        """Serialize; an absent maximum loss is omitted so earlier baselines hash unchanged."""
+        return self.model_dump(
+            mode="json", exclude=None if self.maximum_loss_inr is not None else {"maximum_loss_inr"}
+        )
 
 
 @dataclass(frozen=True)
@@ -64,6 +73,52 @@ def delay_seconds(fill: OptionFill) -> Decimal:
     return Decimal((fill.at - fill.trigger_at) // timedelta(microseconds=1)) / 1_000_000
 
 
+PARTNER_POLICY_MARK = "partner-2026-12-05"
+
+
+def _skip_reason(member: AssessmentAccount) -> str | None:
+    state = member.execution
+    if state.account.trades or state.account.settlements or state.account.entry:
+        return None
+    assessment = state.entry_assessment
+    return member.pre_execution_reason or (assessment.rejection if assessment else None)
+
+
+def matched_baseline_pauses(
+    members: list[AssessmentAccount], baselines: list[HistoricalBaseline]
+) -> tuple[list[ReplayedCycle], dict[UUID, str]]:
+    """Replay the baseline through the partner pauses; map paused positions paper also skipped."""
+    binding = members[0].binding
+    if PARTNER_POLICY_MARK not in binding.policy_version or not baselines:
+        return [], {}
+    verdicts = replay_baseline_pauses(
+        [
+            BaselineCycle(
+                str(row.position_id),
+                binding.scope.model.value,
+                binding.scope.index.value,
+                row.entry_day,
+                row.expiry,
+                row.net_pnl_inr,
+                row.maximum_loss_inr,
+            )
+            for row in baselines
+        ]
+    )
+    paused = [row for row in verdicts if not row.survives]
+    skipped = {
+        (member.binding.scope.expiry, reason)
+        for member in members
+        if (reason := _skip_reason(member)) is not None
+    }
+    matched = {
+        UUID(row.cycle.key): row.reason
+        for row in paused
+        if row.reason is not None and (row.cycle.expiry, row.reason) in skipped
+    }
+    return paused, matched
+
+
 def assess_accounts(
     members: list[AssessmentAccount], baselines: list[HistoricalBaseline]
 ) -> dict[str, Any]:
@@ -90,6 +145,7 @@ def assess_accounts(
     if len(indexed) != len(baselines):
         raise ValueError("Duplicate historical position")
     binding = members[0].binding
+    paused, paused_matches = matched_baseline_pauses(members, baselines)
     entries: dict[UUID, OptionFill] = {}
     closes: dict[UUID, tuple[OptionFill | None, Decimal]] = {}
     signals: set[tuple[UUID, str]] = set()
@@ -178,10 +234,12 @@ def assess_accounts(
                 "paper_entry_cash_points": entry.cash_flow / units,
                 "paper_exit_cost_points": -exit_fill.cash_flow / units if exit_fill else None,
                 "paper_net_pnl_inr": net,
-                "baseline": baseline.model_dump(mode="json"),
+                "baseline": baseline.dump(),
             }
         )
-    unused = sorted(str(pid) for pid in set(indexed) - set(closes))
+    unused = sorted(
+        str(pid) for pid in set(indexed) - set(closes) - set(paused_matches)
+    )  # a baseline trade the same pause rules skip, and paper also skipped, is not unused
     delta = sum(
         (
             row["paper_net_pnl_inr"] - indexed[UUID(row["position_id"])].net_pnl_inr
@@ -254,7 +312,7 @@ def assess_accounts(
         if binding.fixture_only
         else "MEASUREMENT_AND_COUNTED_POLICY_ACCEPTANCE_REQUIRED",
         "baseline_provenance": "CLIENT_DECLARED_SOURCE_IDENTITIES_NOT_INDEPENDENTLY_VERIFIED",
-        "baseline_bundle_hash": canonical_hash([row.model_dump(mode="json") for row in baselines]),
+        "baseline_bundle_hash": canonical_hash([row.dump() for row in baselines]),
         "entry_signal_basis": "ONE_OBSERVED_STRATEGY_CYCLE_INCLUDING_PRE_EXECUTION_SKIPS",
         "pre_execution_skips": pre_execution_skips,
         "entry_delays": {
@@ -276,6 +334,25 @@ def assess_accounts(
         "unmatched": unmatched,
         "mismatched": mismatched,
         "unused_baseline_position_ids": unused,
+        **(
+            {
+                "baseline_pauses": {
+                    "rules": "PARTNER_D04_SAME_PAUSES_AS_PAPER",
+                    "paused": [
+                        {
+                            "position_id": row.cycle.key,
+                            "expiry": row.cycle.expiry.isoformat(),
+                            "reason": row.reason,
+                            "paper_skipped_same_reason": UUID(row.cycle.key) in paused_matches,
+                        }
+                        for row in paused
+                    ],
+                    "matched_count": len(paused_matches),
+                },
+            }
+            if PARTNER_POLICY_MARK in binding.policy_version
+            else {}
+        ),
         "mean_paper_minus_backtest_pnl_inr": delta / len(matched) if matched else None,
         "mean_exit_cost_excess_points": cost_excess / len(costs) if costs else None,
         "mean_exit_cost_allowance_points": allowance / len(costs) if costs else None,

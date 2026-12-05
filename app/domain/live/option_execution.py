@@ -282,6 +282,9 @@ class EntryAssessment:
     final_midpoints: tuple[Decimal, ...] = ()
     initial_spreads: tuple[Decimal, ...] = ()
     final_spreads: tuple[Decimal, ...] = ()
+    # D06: margin logged at entry; basis "ASSUMED" = maximum loss x multiple.
+    margin_inr: Decimal | None = None
+    margin_basis: str | None = None
 
 
 def assess_entry(candidate: OptionFill) -> EntryAssessment:
@@ -292,6 +295,11 @@ def assess_entry(candidate: OptionFill) -> EntryAssessment:
     points = cash / candidate.request.basket.legs[0].lot_size
     reason: str | None = None
     flags: tuple[str, ...] = ()
+    margin = (
+        loss * limits.margin_multiple
+        if limits is not None and limits.margin_multiple is not None
+        else None
+    )
     if limits is not None:
         if (
             limits.kind == "CREDIT"
@@ -306,6 +314,9 @@ def assess_entry(candidate: OptionFill) -> EntryAssessment:
             reason = "SKIP_DEBIT"
         elif limits.maximum_loss_inr is not None and loss > limits.maximum_loss_inr:
             reason = "SKIP_MAXLOSS"
+        elif margin is not None and limits.maximum_margin_inr is not None:
+            if margin > limits.maximum_margin_inr:
+                reason = "SKIP_MARGIN"
         if (
             limits.flag_maximum_loss_above_inr is not None
             and loss > limits.flag_maximum_loss_above_inr
@@ -326,6 +337,8 @@ def assess_entry(candidate: OptionFill) -> EntryAssessment:
         candidate.final.midpoints,
         candidate.initial.spreads,
         candidate.final.spreads,
+        margin,
+        "ASSUMED" if margin is not None else None,
     )
 
 

@@ -11,6 +11,7 @@ from app.domain.live.algorithm import IntentAction, State
 from app.domain.live.model6 import Model6Adapter, Model6State
 from app.domain.live.option_contracts import DailyOptionMaster, ListedOption
 from app.domain.live.option_inputs import OptionEntryInputs, normalized_opening_gap
+from app.domain.live.option_marks import STOP_SHADOW_TAG, StopShadow, observe_shadow, stop_reading
 from app.domain.live.option_strategy import (
     BasketRequest,
     EntryAcceptance,
@@ -23,11 +24,25 @@ from app.domain.live.option_strategy import (
     OptionTransition,
     StrategyBinding,
 )
+from app.domain.live.partner_risk import record_risk_result, risk_gate, with_resume_alert
+from app.domain.live.strike_rules import (
+    STRIKE_RULES_PARTNER_2026_12_05,
+    StrikeChoice,
+    StrikeRules,
+    StrikeSubEvidence,
+    StrikeSubMixin,
+    require_strike_rules,
+    round_short_strike,
+    strike_sub_evidence,
+    substitute_short,
+    substitute_wing,
+)
 from app.domain.live.values import canonical_hash
 from app.domain.model2.market import EXCHANGE_ZONE
+from app.domain.model2.risk import RiskEntry, RiskState
 
 
-class CondorSelection(FrozenModel):
+class CondorSelection(StrikeSubMixin):
     one_day_move: Decimal
     raw_call: Decimal
     raw_put: Decimal
@@ -58,6 +73,83 @@ def _nearest(
     return nearest[0] if len(nearest) == 1 else None
 
 
+NIFTY_STRIKE_STEP = Decimal(50)
+
+
+def select_condor_partner(
+    master: DailyOptionMaster,
+    expiry: date,
+    result: CondorSelection,
+    call_target: Decimal,
+    put_target: Decimal,
+    width: Decimal,
+    *,
+    step: Decimal = NIFTY_STRIKE_STEP,
+) -> CondorSelection:
+    """Partner D03 for a condor: nearest-listed short, wider-only wing, 2-step guard."""
+    evidence: list[StrikeSubEvidence] = []
+
+    def strikes(kind: str) -> tuple[Decimal, ...]:
+        return tuple(
+            row.strike
+            for row in master.contracts
+            if row.expiry == expiry and row.option_type == kind
+        )
+
+    def note(leg: str, choice: StrikeChoice) -> None:
+        item = strike_sub_evidence(leg, choice)
+        if item is not None:
+            evidence.append(item)
+
+    def fail(reason: str) -> CondorSelection:
+        return result.model_copy(update={"reason": reason, "strike_subs": tuple(evidence)})
+
+    if put_target <= 0:
+        return fail("SKIP_STRIKE")
+    calls, puts = strikes("CE"), strikes("PE")
+    put_choice = substitute_short(puts, put_target, side="PUT", step=step)
+    note("SHORT_PUT", put_choice)
+    if put_choice.reason is not None or put_choice.used is None:
+        return fail(put_choice.reason or "SKIP_STRIKE")
+    put_wing = substitute_wing(
+        puts, put_choice.used - width, short=put_choice.used, side="PUT", step=step
+    )
+    note("WING_PUT", put_wing)
+    if put_wing.reason is not None or put_wing.used is None:
+        return fail(put_wing.reason or "SKIP_STRIKE")
+    call_choice = substitute_short(calls, call_target, side="CALL", step=step)
+    note("SHORT_CALL", call_choice)
+    if call_choice.reason is not None or call_choice.used is None:
+        return fail(call_choice.reason or "SKIP_STRIKE")
+    call_wing = substitute_wing(
+        calls, call_choice.used + width, short=call_choice.used, side="CALL", step=step
+    )
+    note("WING_CALL", call_wing)
+    if call_wing.reason is not None or call_wing.used is None:
+        return fail(call_wing.reason or "SKIP_STRIKE")
+    if put_choice.used > call_choice.used:
+        return fail("INVALID_PROTECTIVE_STRUCTURE")
+    rows = (
+        master.exact(expiry, call_choice.used, "CE"),
+        master.exact(expiry, call_wing.used, "CE"),
+        master.exact(expiry, put_choice.used, "PE"),
+        master.exact(expiry, put_wing.used, "PE"),
+    )
+    if any(row is None for row in rows):
+        return fail("SKIP_STRIKE")
+    call, call_w, put, put_w = rows
+    assert call and call_w and put and put_w
+    return result.model_copy(
+        update={
+            "basket": OptionBasket(
+                legs=(call.leg("SELL"), call_w.leg("BUY"), put.leg("SELL"), put_w.leg("BUY"))
+            ),
+            "substituted_shorts": call_choice.substituted or put_choice.substituted,
+            "strike_subs": tuple(evidence),
+        }
+    )
+
+
 def select_expiry_condor(
     master: DailyOptionMaster,
     *,
@@ -66,7 +158,10 @@ def select_expiry_condor(
     vix: Decimal,
     model: OptionModel,
     configuration: str,
+    rules: StrikeRules | None = None,
 ) -> CondorSelection:
+    """``rules=STRIKE_RULES_PARTNER_2026_12_05`` opts into partner decision D03."""
+    partner = require_strike_rules(rules)
     configurations = {
         OptionModel.MODEL4: {
             "primary_150": ("0.5", "0.5", 150),
@@ -93,6 +188,9 @@ def select_expiry_condor(
         move = spot * vix / 100 / Decimal(252).sqrt()
         raw_call, raw_put = spot + Decimal(call_sd) * move, spot - Decimal(put_sd) * move
         call_target, put_target = _rounded(raw_call), _rounded(raw_put)
+        if partner:
+            call_target = round_short_strike(raw_call, NIFTY_STRIKE_STEP, side="CALL")
+            put_target = round_short_strike(raw_put, NIFTY_STRIKE_STEP, side="PUT")
     result = CondorSelection(
         one_day_move=move,
         raw_call=raw_call,
@@ -100,6 +198,11 @@ def select_expiry_condor(
         computed_call=call_target,
         computed_put=put_target,
     )
+    if partner:
+        assert call_target is not None and put_target is not None
+        return select_condor_partner(
+            master, expiry, result, call_target, put_target, Decimal(width)
+        )
     if call_target is None or put_target is None:
         return result.model_copy(update={"reason": "AMBIGUOUS_SHORT_STRIKE_TIE"})
     if put_target <= 0:
@@ -281,6 +384,7 @@ class Model5Adapter(Model6Adapter):
             vix=inputs.vix.value,
             model=OptionModel.MODEL5,
             configuration=current.binding.scope.configuration,
+            rules=self.strike_rules,
         )
         updated = current.model_copy(update={"condor_selection": selected})
         if selected.basket is None:
@@ -299,6 +403,30 @@ class Model5Adapter(Model6Adapter):
             entry_acceptance=EntryAcceptance(kind="CREDIT", minimum_credit_points=Decimal(10)),
         )
         return updated.model_copy(update={"phase": "REQUESTED"}), "MODEL5_ENTRY_SELECTED", request
+
+
+MODEL5_PARTNER_POLICY_VERSION = "model5-nifty-paper-v1-partner-2026-12-05"
+MODEL5_PARTNER_ADAPTER = (OptionModel.MODEL5, MODEL5_CODE, "partner-2026-12-05-v1")
+MODEL5_PARTNER_POLICY_HASH = canonical_hash(
+    {
+        "base_policy": MODEL5_POLICY_HASH,
+        "version": MODEL5_PARTNER_POLICY_VERSION,
+        "decisions": {"D03": "ROUND_AWAY_FROM_SPOT_AND_SUBSTITUTE_UNLISTED"},
+        "source": "partner-review/2026-12-05-expanded-paper-decisions-D01-D06",
+        "strike_rules": STRIKE_RULES_PARTNER_2026_12_05,
+        "strike_substitution_log": "STRIKE_SUB",
+    }
+)
+
+
+class Model5PartnerAdapter(Model5Adapter):
+    """NIFTY Model 5 under partner decision D03; the earlier adapter stays registered for replay."""
+
+    adapter_identity = MODEL5_PARTNER_ADAPTER
+    policy_version = MODEL5_PARTNER_POLICY_VERSION
+    policy_hash = MODEL5_PARTNER_POLICY_HASH
+    strike_rules = STRIKE_RULES_PARTNER_2026_12_05
+    current_policy = True
 
 
 class Model4State(Model6State):
@@ -370,6 +498,7 @@ class Model4Adapter(Model6Adapter):
             vix=inputs.vix.value,
             model=OptionModel.MODEL4,
             configuration=current.binding.scope.configuration,
+            rules=self.strike_rules,
         )
         updated = current.model_copy(update={"condor_selection": selected})
         if selected.basket is None:
@@ -448,9 +577,156 @@ class Model4Adapter(Model6Adapter):
         )
 
 
+MODEL4_PARTNER_POLICY_VERSION = "model4-nifty-controlled-v1-partner-2026-12-05"
+MODEL4_PARTNER_SCHEMA = "stockbot.model4-nifty-state.v2"
+MODEL4_PARTNER_ADAPTER = (OptionModel.MODEL4, MODEL4_CODE, "partner-2026-12-05-v1")
+MODEL4_PARTNER_POLICY_HASH = canonical_hash(
+    {
+        "version": MODEL4_PARTNER_POLICY_VERSION,
+        "decisions": {"D01": "MID_TRIGGER_BIDASK_SHADOW", "D04": "NIFTY_ENFORCED"},
+        "source": "partner-review/2026-12-05-expanded-paper-decisions-D01-D06",
+        "lots": 1,
+        "strike_rules": STRIKE_RULES_PARTNER_2026_12_05,
+        "minimum_credit": "14",
+        "stop": {
+            "multiple": "2",
+            "trigger_basis": "MID",
+            "evaluate_only_when_all_legs_two_sided": True,
+            "exit_fill": "SHORTS_AT_ASK_WINGS_AT_BID",
+            "shadow": STOP_SHADOW_TAG,
+        },
+        "profit_target": None,
+        "exit": "STOP_OR_OFFICIAL_SETTLEMENT",
+        "risk": {
+            "scope": "PER_MODEL_PER_INDEX",
+            "starting_capital": "500000",
+            "maximum_loss_inr": "12500",
+            "daily_loss_inr": "7500",
+            "monthly_loss_inr": "20000",
+            "streak": "3_LOSSES_SKIP_2_CYCLES_AUTO_RESUME",
+            "zero_result_is_loss": False,
+        },
+        "model2_open_rule": "DROPPED_LOG_OVERLAP_M2",
+        "resume_alert": "LOSS_STREAK_RESUMED",
+        "late_settlement_booking": "CLAMPED_TO_EXPIRY_SESSION",
+    }
+)
+
+
+class Model4PartnerState(Model4State):
+    risk: RiskState | None = None
+    risk_prepared: bool = False
+    risk_result: RiskEntry | None = None
+    stop_shadow: StopShadow = StopShadow()
+    overlap_m2: tuple[str, ...] = ()
+    pause_ended: bool = False  # the previous cycle consumed the last paused cycle
+    pause_resumed: bool = False  # LOSS_STREAK_RESUMED was raised for this cycle
+
+
+class Model4PartnerAdapter(Model4Adapter):
+    """Partner-approved NIFTY Model 4 (D01 mid stop, D04 limits); real feed allowed."""
+
+    adapter_identity = MODEL4_PARTNER_ADAPTER
+    state_schema = MODEL4_PARTNER_SCHEMA
+    state_model: ClassVar[type[Model6State]] = Model4PartnerState
+    policy_version = MODEL4_PARTNER_POLICY_VERSION
+    policy_hash = MODEL4_PARTNER_POLICY_HASH
+    fixture_maximum_loss = Decimal(12500)
+    strike_rules = STRIKE_RULES_PARTNER_2026_12_05
+    current_policy = True
+
+    def __init__(self, artifact_hash: str) -> None:
+        Model6Adapter.__init__(self, artifact_hash)
+
+    def initialize(self, binding: StrategyBinding) -> State:
+        return Model6Adapter.initialize(self, binding)
+
+    def entry_gate(
+        self, current: Model6State, frame: OptionFrame
+    ) -> tuple[Model6State, bool, str | None]:
+        return risk_gate(current, frame)
+
+    def prepare_state(self, current: Model6State, frame: OptionFrame) -> Model6State:
+        context = frame.execution.read() if frame.execution else {}
+        return record_risk_result(current, context)
+
+    def reduce(
+        self, state: State, frame: OptionFrame, position: OptionPosition | None
+    ) -> OptionTransition:
+        result = self._reduce_with_overlap(state, frame, position)
+        return with_resume_alert(state, result, self.state_model)
+
+    def _reduce_with_overlap(
+        self, state: State, frame: OptionFrame, position: OptionPosition | None
+    ) -> OptionTransition:
+        result = super().reduce(state, frame, position)
+        context = frame.execution.read() if frame.execution else {}
+        overlap = tuple(str(item) for item in context.get("overlap_m2_session_ids") or ())
+        if result.request is None or result.request.action != IntentAction.ENTRY or not overlap:
+            return result
+        # D04: Model 2 may be open; log the overlap instead of refusing the entry.
+        marked = self.state_model.model_validate_json(result.state_json).model_copy(
+            update={"overlap_m2": overlap}
+        )
+        return result.model_copy(
+            update={
+                "state_json": marked.state().body,
+                "reasons": (*result.reasons, "OVERLAP_M2")[:16],
+            }
+        )
+
+    def manage_position(
+        self, current: Model6State, frame: OptionFrame, position: OptionPosition
+    ) -> OptionTransition | None:
+        if not isinstance(current, Model4PartnerState):
+            raise ValueError("Invalid Model 4 state")
+        if current.binding.scope.configuration == "held_to_settlement_counterfactual":
+            return None
+        context = frame.execution.read() if frame.execution else {}
+        if current.stop_requested or context.get("pending_request_id"):
+            return OptionTransition(state_json=current.state().body)
+        reading = stop_reading(context, frame.event.sequence)
+        if reading is None:  # no fresh two-sided mark: skip, a missing quote never fires
+            return None
+        shadow, first = observe_shadow(
+            current.stop_shadow,
+            reading,
+            sequence=frame.event.sequence,
+            at=frame.event.available_at,
+        )
+        updated = current.model_copy(update={"stop_shadow": shadow})
+        reasons = (STOP_SHADOW_TAG,) if first else ()
+        if not reading.fires_on_mid:
+            return OptionTransition(state_json=updated.state().body, reasons=reasons)
+        updated = updated.model_copy(
+            update={
+                "phase": "HOLDING",
+                "stop_requested": True,
+                "stop_triggered_at": frame.event.available_at,
+                "stop_trigger_sequence": frame.event.sequence,
+                "stop_mark_points": reading.mid_points,
+                "stop_evidence": reading.evidence,
+            }
+        )
+        request = BasketRequest(
+            id=uuid5(current.signal_id, "stop-exit"),
+            position_id=position.id,
+            action=IntentAction.EXIT,
+            basket=position.basket,
+            scheduled_at=frame.event.available_at,
+        )
+        return OptionTransition(
+            state_json=updated.state().body,
+            reasons=(*reasons, "MODEL4_STOP_LATCHED"),
+            request=request,
+        )
+
+
 def condor_input_deadline(state: State) -> datetime | None:
     if state.schema == MODEL4_SCHEMA:
         saved: Model6State = Model4State.model_validate(state.read())
+    elif state.schema == MODEL4_PARTNER_SCHEMA:
+        saved = Model4PartnerState.model_validate(state.read())
     elif state.schema == MODEL5_SCHEMA:
         saved = Model5State.model_validate(state.read())
     else:

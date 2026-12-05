@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 
 from app.api.v1 import option_trials
+from app.application.live.option_reporting import open_margin_report
 from tests.live.test_option_api import client_for
 from tests.live.test_option_execution import NOW
 from tests.live.test_option_strategy import binding_for
@@ -31,6 +32,8 @@ def setup(monkeypatch, *, count=1, large=False):
             closed.append(True)
 
     monkeypatch.setattr(option_trials, "daily_rows", rows)
+    # D06: the daily CSV ends with the owner-wide open-margin total (none open here).
+    monkeypatch.setattr(option_trials, "read_open_margin", lambda *args: open_margin_report([]))
     return client_for(session), session, trial, closed
 
 
@@ -40,10 +43,11 @@ def test_download_is_complete_utf8_csv_with_verifiable_checksum(monkeypatch):
     assert response.status_code == 200 and response.headers["content-type"].startswith("text/csv")
     assert response.headers["x-content-sha256"] == sha256(response.content).hexdigest()
     assert (
-        response.headers["x-export-rows"] == "1" and response.headers["cache-control"] == "no-store"
+        response.headers["x-export-rows"] == "2" and response.headers["cache-control"] == "no-store"
     )
     assert str(trial.id) in response.headers["content-disposition"]
-    assert len(list(csv.DictReader(io.StringIO(response.text)))) == 1
+    rows = list(csv.DictReader(io.StringIO(response.text)))
+    assert len(rows) == 2 and "open_margin_total" in rows[-1].values()
     assert closed == [True]
     session.commit.assert_not_called()
 

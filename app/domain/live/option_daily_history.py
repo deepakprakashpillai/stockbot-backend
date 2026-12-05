@@ -2,13 +2,18 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import Field, model_serializer
 
 from app.domain.live.option_calendar import OptionCalendar
 from app.domain.live.option_strategy import Digest, FrozenModel, OptionIndex
-from app.domain.live.option_volatility import relative_volatility
+from app.domain.live.option_volatility import (
+    DAILY_RATIO_RULES_PARTNER_2026_12_05,
+    PARTNER_RETURN_COUNT,
+    relative_volatility,
+    relative_volatility_partner,
+)
 from app.domain.live.values import canonical_hash
 from app.domain.model2.market import EXCHANGE_ZONE
 
@@ -43,6 +48,14 @@ class DailyRatio(FrozenModel):
     flags: tuple[str, ...] = ()
     history_hash: Digest
     source_hashes: tuple[Digest, ...] = ()
+    rule_version: Literal["PARTNER_2026_12_05"] | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: Any) -> Any:
+        data = handler(self)
+        if isinstance(data, dict) and data.get("rule_version") is None:
+            data.pop("rule_version", None)  # legacy ratios serialize exactly as before
+        return data
 
 
 def qualify_daily_ratio(
@@ -51,9 +64,24 @@ def qualify_daily_ratio(
     index: OptionIndex,
     calendar: OptionCalendar,
     at: datetime,
-    return_count: Literal[19, 20] | None,
+    return_count: Literal[19, 20] | None = None,
     fixture_only: bool,
+    rules: Literal["PARTNER_2026_12_05"] | None = None,
 ) -> DailyRatio:
+    """``rules`` opts into partner decision D02 (20 returns from 21 aligned closes).
+
+    Under the partner rule ``return_count`` must be omitted (or 20); the legacy
+    19/20 hypotheses and the ``D02_LOOKBACK_UNRESOLVED`` flag stay for callers
+    that do not pass ``rules``.
+    """
+    partner = rules is not None
+    if partner:
+        if rules != DAILY_RATIO_RULES_PARTNER_2026_12_05 or return_count not in {
+            None,
+            PARTNER_RETURN_COUNT,
+        }:
+            raise ValueError("Unknown daily ratio rule version or conflicting return count")
+        return_count = 20
     if (
         at.utcoffset() is None
         or index not in {OptionIndex.BANKNIFTY, OptionIndex.SENSEX}
@@ -71,7 +99,11 @@ def qualify_daily_ratio(
         else {"index": index, "session_date": day.isoformat(), "missing": True}
     )
     base = DailyRatio(
-        index=index, session_date=day, return_count=return_count, history_hash=history_hash
+        index=index,
+        session_date=day,
+        return_count=return_count,
+        history_hash=history_hash,
+        rule_version=rules,
     )
     if return_count is None:
         return base.model_copy(update={"flags": ("D02_LOOKBACK_UNRESOLVED",)})
@@ -107,6 +139,17 @@ def qualify_daily_ratio(
     past = tuple(row.session_date for row in calendar.calendar.sessions if row.session_date < day)
     values = {when: close for (name, when), close in pairs.items() if name == index}
     nifty = {when: close for (name, when), close in pairs.items() if name == OptionIndex.NIFTY}
+    if partner:
+        outcome = relative_volatility_partner(values, nifty, as_of=day)
+        return base.model_copy(
+            update={
+                "value": outcome.value,
+                "raw": outcome.raw,
+                "sessions": outcome.sessions,
+                "flags": outcome.flags,
+                "source_hashes": tuple(sources),
+            }
+        )
     try:
         result = relative_volatility(
             values, nifty, as_of=day, past_sessions=past, return_count=return_count

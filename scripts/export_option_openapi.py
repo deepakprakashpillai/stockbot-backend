@@ -42,10 +42,10 @@ def expanded_contract() -> dict[str, Any]:
         "openapi": schema["openapi"],
         "info": {
             "title": "StockBOT expanded paper inspection and controls",
-            "version": "1.0.0",
+            "version": "1.2.0",
             "description": "Saved expanded sessions only. Queued commands are not fills. "
             "Includes scoped feed observations and reconciled current paper accounts. "
-            "Creation produces approved-policy drafts only. START is queued and revalidated against the committed capture. Per-trial date/ISO-week/expiry reports and bounded daily CSV are available. Selected-session primary/shadow and Model 6/hedge summaries are descriptive only; Journal measurement and exact-scope execution assessment accept declared aligned baselines without conferring counted live-trial acceptance.",
+            "Creation produces approved-policy drafts only. START is queued and revalidated against the committed capture. Per-trial date/ISO-week/expiry reports and bounded daily CSV are available. Selected-session primary/shadow and Model 6/hedge summaries are descriptive only; Journal measurement and exact-scope execution assessment accept declared aligned baselines without conferring counted live-trial acceptance. 1.1.0 adds typed report rows, preflight readiness and approved-policy discovery, a reason/decision catalogue, session provenance and committed index candles; all additions are backward compatible. 1.2.0 marks partner decisions D01–D06 resolved (resolved_on, record), adds partner-rule reason codes and optional entry-acceptance margin fields; backward compatible.",
         },
         "security": schema["security"],
         "paths": paths,

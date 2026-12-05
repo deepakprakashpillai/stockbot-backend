@@ -28,10 +28,17 @@ class OptionCommandBody(BaseModel):
     reason: Annotated[str, Field(min_length=1, max_length=500, pattern=r"^\S(?:.*\S)?$")]
 
 
+Provenance = Literal["SYNTHETIC", "REAL_FEED"]
+
+
 class OptionTrialSummary(BaseModel):
     trial_id: UUID
     scope: StrategyScope
     fixture_only: bool
+    provenance: Provenance = Field(
+        description="SYNTHETIC for controlled fixture sessions, REAL_FEED for sessions bound to "
+        "provider capture. Replays are read-only diagnostics and are never saved as sessions."
+    )
     counted_trial: Literal[False] = False
     state: str
     reason: str | None
@@ -82,30 +89,47 @@ class OptionCommandReceipt(BaseModel):
     result: dict[str, Any] | None = None
 
 
+class OptionAuditEvent(BaseModel):
+    sequence: int
+    type: str
+    version: str
+    payload: dict[str, Any] = Field(description="Event-type specific audit payload")
+    created_at: datetime
+
+
 class OptionAuditPage(BaseModel):
     version: Literal["stockbot.expanded-paper-api.v1"] = VERSION
-    items: list[dict[str, Any]]
+    items: list[OptionAuditEvent]
     next_after_sequence: int | None
 
 
-class OptionDecisionPage(BaseModel):
-    version: Literal["stockbot.expanded-paper-api.v1"] = VERSION
-    items: list[dict[str, Any]]
-    next_cursor: dict[str, int] | None
-
-
-class OptionLatestDecision(BaseModel):
+class OptionDecision(BaseModel):
     id: UUID
     source_sequence: int
     ordinal: int
-    available_at: datetime
+    available_at: datetime = Field(description="When the deciding input became available")
     type: str
-    reasons: list[str]
+    reasons: list[str] = Field(description="Reason codes; see GET /option-trials/catalogue")
     outputs: dict[str, Any]
     input_references: dict[str, Any]
     feature_references: dict[str, Any]
     code_digest: str
     policy_digest: str | None
+
+
+class OptionDecisionCursor(BaseModel):
+    after_sequence: int
+    after_ordinal: int
+
+
+class OptionDecisionPage(BaseModel):
+    version: Literal["stockbot.expanded-paper-api.v1"] = VERSION
+    items: list[OptionDecision]
+    next_cursor: OptionDecisionCursor | None
+
+
+class OptionLatestDecision(OptionDecision):
+    pass
 
 
 class OptionStatusTimer(BaseModel):
@@ -133,6 +157,82 @@ class OptionScheduleStatus(BaseModel):
     execution_qualification_evaluated: Literal[False] = False
 
 
+class OptionFillRecord(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    session_id: UUID
+    intent_id: UUID
+    leg_ordinal: int
+    stream_id: UUID
+    book_sequence: int
+    instrument_key: str
+    side: Literal["BUY", "SELL"]
+    units: int
+    price: Decimal
+    observed_at: datetime
+    filled_at: datetime
+    recorded_at: datetime
+    simulator_version: str
+
+
+class OptionPositionRecord(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    session_id: UUID
+    id: UUID
+    entry_intent_id: UUID
+    exit_intent_id: UUID | None
+    settlement_id: UUID | None = None
+    status: Literal["OPEN", "CLOSED", "UNRESOLVED"]
+    realized_gross: Decimal | None
+    realized_net: Decimal | None
+
+
+class OptionLedgerRecord(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    session_id: UUID
+    sequence: int
+    intent_id: UUID | None
+    settlement_id: UUID | None = None
+    ordinal: int
+    kind: Literal["CASH_FLOW", "FEE"]
+    amount: Decimal
+
+
+class OptionSettlementRecord(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    session_id: UUID
+    id: UUID
+    position_id: UUID
+    publication_id: UUID
+    stream_id: UUID
+    input_sequence: int
+    applied_at: datetime
+    result: dict[str, Any] = Field(description="Settlement result including official evidence")
+
+
+class OptionOpenMarginPosition(BaseModel):
+    trial_id: UUID
+    position_id: UUID
+    model: str
+    index: str
+    margin: Decimal | None = Field(description="Null when no margin or maximum loss was recorded")
+    margin_basis: str | None = Field(description="ASSUMED (maximum loss x 1.5) or provider")
+    margin_source: Literal["RECORDED", "DERIVED", "MISSING"]
+    shadow: bool = False
+
+
+class OptionOpenMargin(BaseModel):
+    """D06: margin over every simulated position open at the end of the report day."""
+
+    total_margin: Decimal
+    currency: Literal["INR"] = "INR"
+    open_position_count: int
+    missing_margin_count: int
+    complete: bool
+    by_basis: dict[str, Decimal]
+    positions: list[OptionOpenMarginPosition]
+    as_of_day: date | None = None
+
+
 class OptionFinancialReport(BaseModel):
     version: Literal["stockbot.expanded-paper-api.v1"] = VERSION
     trial: OptionTrialSummary
@@ -150,10 +250,11 @@ class OptionFinancialReport(BaseModel):
     equity: None = None
     quote_closed_count: int
     official_settlement_count: int
-    fills: list[dict[str, Any]]
-    positions: list[dict[str, Any]]
-    settlements: list[dict[str, Any]]
-    ledger: list[dict[str, Any]]
+    fills: list[OptionFillRecord]
+    positions: list[OptionPositionRecord]
+    settlements: list[OptionSettlementRecord]
+    ledger: list[OptionLedgerRecord]
+    open_margin: OptionOpenMargin | None = None
 
 
 class OptionPeriodAmounts(BaseModel):
@@ -235,10 +336,125 @@ class OptionAssessmentBody(BaseModel):
         return self
 
 
+CriterionResult = Literal["PASS", "FAIL", "PENDING", "NOT_APPLICABLE"]
+
+
+class OptionAssessmentCriteria(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    minimum_completed_trades: CriterionResult
+    entry_fill_rate: CriterionResult
+    historical_alignment: CriterionResult
+    entry_credit: CriterionResult
+    exit_cost: CriterionResult
+    mean_pnl_delta: CriterionResult
+    exits_within_60_seconds: CriterionResult
+    all_exits_within_300_seconds: CriterionResult
+    official_settlement_reconciliation: CriterionResult
+
+
+class OptionAssessmentPosition(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    position_id: UUID
+    entry_day: date
+    expiry: date
+    basket_hash: str
+    policy_hash: str
+
+
+class OptionAssessmentMatch(OptionAssessmentPosition):
+    paper_entry_cash_points: Decimal
+    paper_exit_cost_points: Decimal | None
+    paper_net_pnl_inr: Decimal
+    baseline: HistoricalBaseline
+
+
+class OptionPreExecutionSkip(BaseModel):
+    trial_id: UUID
+    reason: str
+
+
+class OptionEntryDelay(BaseModel):
+    trigger_to_first_qualified_seconds: Decimal
+    trigger_to_fill_seconds: Decimal
+
+
+class OptionAssessment(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    scope: StrategyScope
+    fixture_only: bool
+    counted_trial: Literal[False] = False
+    criteria: OptionAssessmentCriteria
+    criteria_met: bool
+    live_acceptance_status: Literal[
+        "CONTROLLED_ONLY", "MEASUREMENT_AND_COUNTED_POLICY_ACCEPTANCE_REQUIRED"
+    ]
+    baseline_provenance: str
+    baseline_bundle_hash: str
+    entry_signal_basis: str
+    pre_execution_skips: list[OptionPreExecutionSkip]
+    entry_delays: dict[str, OptionEntryDelay] = Field(description="Keyed by position id")
+    entry_signals: int
+    filled_entries: int
+    completed_trades: int
+    official_settlements: int
+    quote_exit_delays: dict[str, Decimal | None] = Field(
+        description="Seconds from exit trigger to fill keyed by position id; null while pending"
+    )
+    matched: list[OptionAssessmentMatch]
+    unmatched: list[OptionAssessmentPosition]
+    mismatched: list[OptionAssessmentPosition]
+    unused_baseline_position_ids: list[UUID]
+    mean_paper_minus_backtest_pnl_inr: Decimal | None
+    mean_exit_cost_excess_points: Decimal | None
+    mean_exit_cost_allowance_points: Decimal | None
+    profitability_is_execution_pass_criterion: Literal[False] = False
+
+
 class OptionAssessmentReport(BaseModel):
     version: Literal["stockbot.expanded-paper-api.v1"] = VERSION
     trials: list[OptionTrialSummary]
-    assessment: dict[str, Any]
+    assessment: OptionAssessment
+
+
+class OptionDistribution(BaseModel):
+    min: Decimal
+    median: Decimal
+    max: Decimal
+
+
+class OptionBookMeasurement(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    updates: int
+    first_at: datetime
+    last_at: datetime | None
+    updates_by_ist_minute: dict[str, int]
+    gap_seconds: OptionDistribution | None
+    spread_points: OptionDistribution | None
+    bid_quantity: OptionDistribution | None
+    ask_quantity: OptionDistribution | None
+
+
+class OptionCaptureGap(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    sequence: int
+    at: datetime
+    payload: dict[str, Any]
+
+
+class OptionMeasurement(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    coverage: Literal["OBSERVED_COMMITTED_INPUTS_ONLY"]
+    execution_qualification_evaluated: Literal[False] = False
+    policy_acceptance: Literal["PARTNER_REVIEW_REQUIRED"]
+    quote_max_age_ms_provisional: int
+    observed_ist_days: list[date]
+    observed_day_count: int
+    unobserved_minutes: Literal["NOT_ASSUMED_COVERED"]
+    rows_examined: int
+    scoped_keys: list[str]
+    keys_without_book_updates: list[str]
+    books: dict[str, OptionBookMeasurement] = Field(description="Keyed by instrument key")
+    capture_gaps: list[OptionCaptureGap]
 
 
 class OptionMeasurementReport(BaseModel):
@@ -247,7 +463,7 @@ class OptionMeasurementReport(BaseModel):
     checkpoint_at: datetime | None
     from_day: date
     to_day: date
-    measurement: dict[str, Any]
+    measurement: OptionMeasurement
 
 
 class OptionComparisonItem(BaseModel):
@@ -358,11 +574,29 @@ class OptionSetupPage(BaseModel):
     items: list[OptionSetup]
 
 
+class OptionPreparationSummary(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    id: UUID
+    owner: str
+    index: OptionIndex
+    session_date: date
+    prepared_at: datetime
+    data_prepared: bool
+    blockers: list[str]
+    required_instruments: int
+    subscription_cap: int
+    option_books_verified: Literal[False] = False
+    strategy_activation: Literal[False] = False
+    body_hash: str
+    scheduled_actions: int
+    official_close_history_imported: bool
+
+
 class OptionPreparationPage(BaseModel):
     version: Literal["stockbot.expanded-paper-api.v1"] = VERSION
     as_of: datetime
     day: date
-    items: list[dict[str, Any]]
+    items: list[OptionPreparationSummary]
 
 
 class OptionPreflightBody(BaseModel):
@@ -381,6 +615,40 @@ class OptionScheduledAction(BaseModel):
     skip_reason: str | None
 
 
+class OptionPolicyCandidate(BaseModel):
+    id: UUID
+    version: str
+    body_hash: str
+    approval_identity: str
+    approval_at: datetime
+
+
+class OptionPolicyCandidates(BaseModel):
+    basis: Literal["APPROVED_REAL_POLICIES_PASSING_DRAFT_CHECKS"] = (
+        "APPROVED_REAL_POLICIES_PASSING_DRAFT_CHECKS"
+    )
+    feature: list[OptionPolicyCandidate]
+    calendar: list[OptionPolicyCandidate]
+    instrument_manifest: list[OptionPolicyCandidate]
+    paper: list[OptionPolicyCandidate]
+    selection: dict[str, UUID] | None = Field(
+        description="feature_policy_id, calendar_policy_id, instrument_manifest_id and "
+        "paper_policy_id when exactly one candidate exists for every kind; otherwise null "
+        "and the operator chooses. Draft creation revalidates the chosen identities."
+    )
+
+
+class OptionPreflightReadiness(BaseModel):
+    eligible: bool = Field(
+        description="True when no blocking check remains. START is still revalidated against "
+        "the committed capture, so this is not a start authorization."
+    )
+    blocking: list[str]
+    deferred_to_start: list[str] = Field(
+        description="Checks that can only run at capture-time admission"
+    )
+
+
 class OptionPreflightResult(BaseModel):
     version: Literal["stockbot.expanded-paper-api.v1"] = VERSION
     as_of: datetime
@@ -395,8 +663,14 @@ class OptionPreflightResult(BaseModel):
     existing_cycle_trial_id: UUID | None
     unresolved_trial_id: UUID | None
     blockers: list[str]
-    can_create: Literal[False] = False
-    can_start: Literal[False] = False
+    can_create: Literal[False] = Field(
+        default=False, description="Deprecated; always false. Read readiness.eligible."
+    )
+    can_start: Literal[False] = Field(
+        default=False, description="Deprecated; always false. Read readiness.eligible."
+    )
+    readiness: OptionPreflightReadiness
+    policy_candidates: OptionPolicyCandidates
     execution_qualification_evaluated: Literal[False] = False
 
 
@@ -439,3 +713,61 @@ class OptionDraftReceipt(BaseModel):
     fixture_only: Literal[False] = False
     shadow: bool
     started: Literal[False] = False
+
+
+class OptionReasonEntry(BaseModel):
+    code: str
+    category: Literal[
+        "ENTRY", "SKIP", "EXIT", "SETTLEMENT", "FEED", "OPERATOR", "RUNTIME", "BLOCKED", "PREFLIGHT"
+    ]
+    summary: str
+
+
+class OptionPendingDecision(BaseModel):
+    id: str
+    title: str
+    affects: str
+    status: Literal["AWAITING_PARTNER", "RESOLVED"]
+    resolved_on: date | None = Field(
+        default=None, description="Date of the partner answer that resolved this decision."
+    )
+    record: str | None = Field(
+        default=None, description="Workspace path of the dated partner decision record."
+    )
+
+
+class OptionCatalogue(BaseModel):
+    version: Literal["stockbot.expanded-paper-api.v1"] = VERSION
+    reasons: list[OptionReasonEntry]
+    pending_decisions: list[OptionPendingDecision]
+    unknown_code_guidance: str
+
+
+class OptionCandle(BaseModel):
+    start: datetime
+    end: datetime
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+    volume: Decimal | None
+    revision_sequence: int
+
+
+class OptionCandlePage(BaseModel):
+    version: Literal["stockbot.expanded-paper-api.v1"] = VERSION
+    trial_id: UUID
+    series: Literal["SPOT", "VIX"]
+    instrument_key: str | None
+    interval: Literal["PROVIDER_COMPLETED_BAR"] = "PROVIDER_COMPLETED_BAR"
+    basis: Literal["COMMITTED_JOURNAL_THROUGH_EVALUATED_CURSOR"] = (
+        "COMMITTED_JOURNAL_THROUGH_EVALUATED_CURSOR"
+    )
+    from_day: date
+    to_day: date
+    provenance: Provenance
+    items: list[OptionCandle]
+    truncated: bool
+    incomplete_bars_skipped: int = Field(
+        description="Committed bars without open/high/low/close, omitted from items"
+    )

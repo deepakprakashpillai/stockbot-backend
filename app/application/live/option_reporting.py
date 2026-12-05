@@ -197,3 +197,67 @@ def reconcile_report(
     ):
         raise LiveDomainError("Report cash and append-only ledger do not reconcile")
     return ReportTotals(True, cash, net + fees, fees, net, held)
+
+
+ASSUMED_MARGIN_MULTIPLE = Decimal("1.5")
+
+
+def _decimal(value: Any) -> Decimal | None:
+    if value is None:
+        return None
+    try:
+        number = Decimal(str(value))
+    except ArithmeticError:
+        return None
+    return number if number.is_finite() and number > 0 else None
+
+
+def open_margin_report(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """D06: total margin over every simulated position open at the report's end of day.
+
+    Each row carries the entry journal's ``outputs`` (``margin``/``margin_basis``/
+    ``maximum_loss``) with its trial identity. A recorded margin is used as is. Without one,
+    the ASSUMED margin is the recorded maximum loss x 1.5; with neither it is missing and
+    listed, never invented. ``complete`` is false while any open position lacks a margin.
+    """
+    positions: list[dict[str, Any]] = []
+    total = Decimal(0)
+    by_basis: dict[str, Decimal] = {}
+    missing = 0
+    for row in rows:
+        outputs = row.get("outputs") or {}
+        margin, basis, source = _decimal(outputs.get("margin")), None, "RECORDED"
+        if margin is not None:
+            basis = str(outputs.get("margin_basis") or "PROVIDER")
+        else:
+            loss = _decimal(outputs.get("maximum_loss"))
+            if loss is not None:
+                margin, basis, source = loss * ASSUMED_MARGIN_MULTIPLE, "ASSUMED", "DERIVED"
+            else:
+                source = "MISSING"
+        if margin is None:
+            missing += 1
+        else:
+            total += margin
+            by_basis[str(basis)] = by_basis.get(str(basis), Decimal(0)) + margin
+        positions.append(
+            {
+                "trial_id": row["trial_id"],
+                "position_id": row["position_id"],
+                "model": row["model"],
+                "index": row["index"],
+                "margin": margin,
+                "margin_basis": basis,
+                "margin_source": source,
+            }
+        )
+    positions.sort(key=lambda item: (item["model"], item["index"], str(item["position_id"])))
+    return {
+        "total_margin": total,
+        "currency": "INR",
+        "open_position_count": len(positions),
+        "missing_margin_count": missing,
+        "complete": missing == 0,
+        "by_basis": by_basis,
+        "positions": positions,
+    }

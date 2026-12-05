@@ -2,12 +2,13 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import timedelta
-from decimal import Decimal
+from datetime import datetime, timedelta
+from decimal import Decimal, DecimalException
+from typing import Any, Final, Literal
 
 from app.domain.live.events import InputEnvelope, InputKind, InputOrigin
 from app.domain.live.model2_basket import BasketLeg, qualify_book
-from app.domain.live.option_strategy import OptionBasket
+from app.domain.live.option_strategy import FrozenModel, OptionBasket
 from app.domain.live.quotes import QuoteView
 from app.domain.model2.models import Side
 
@@ -27,6 +28,11 @@ def basket_mark(
     *,
     max_age: timedelta,
 ) -> BasketMark | None:
+    """Fresh mark, or None unless every leg has a complete two-sided quote.
+
+    ``qualify_book`` rejects a leg whose bid or ask is missing, non-positive or
+    crossed, so a one-sided leg yields no mark (D01: skip, never fire).
+    """
     if (
         cut.kind == InputKind.GAP
         or last_update is None
@@ -54,3 +60,79 @@ def basket_mark(
         executable += ask.price if leg.side == "SELL" else -bid.price
         evidence.append(bid.input_sequence)
     return BasketMark(mid, executable, tuple(evidence))
+
+
+STOP_SHADOW_TAG: Final = "STOP_SHADOW_BIDASK"
+
+
+class StopShadow(FrozenModel):
+    """D01 shadow: executable (ask/bid) closing cost; it never triggers an exit."""
+
+    tag: Literal["STOP_SHADOW_BIDASK"] = STOP_SHADOW_TAG
+    evaluated_updates: int = 0
+    last_sequence: int | None = None
+    last_mid_points: Decimal | None = None
+    last_executable_points: Decimal | None = None
+    first_fire_at: datetime | None = None
+    first_fire_sequence: int | None = None
+    first_fire_points: Decimal | None = None
+
+
+class StopReading(FrozenModel):
+    credit_points: Decimal
+    mid_points: Decimal
+    executable_points: Decimal
+    evidence: tuple[int, ...]
+
+    @property
+    def fires_on_mid(self) -> bool:
+        return self.mid_points >= self.credit_points * 2
+
+    @property
+    def shadow_fires(self) -> bool:
+        return self.executable_points >= self.credit_points * 2
+
+
+def stop_reading(context: Mapping[str, Any], sequence: int) -> StopReading | None:
+    """D01: a stop is evaluated only on a fresh mark built from two-sided quotes."""
+    if context.get("mark_ready") is not True or context.get("mark_sequence") != sequence:
+        return None
+    raw = (
+        context.get("entry_credit_points"),
+        context.get("closing_mid_points"),
+        context.get("closing_executable_points"),
+    )
+    if any(value is None for value in raw):
+        return None
+    try:
+        credit, mid, executable = (Decimal(str(value)) for value in raw)
+    except DecimalException:
+        return None
+    if not all(value.is_finite() for value in (credit, mid, executable)) or credit <= 0:
+        raise ValueError("Stop evaluation requires finite qualified basket prices")
+    return StopReading(
+        credit_points=credit,
+        mid_points=mid,
+        executable_points=executable,
+        evidence=tuple(context.get("mark_evidence", ())),
+    )
+
+
+def observe_shadow(
+    shadow: StopShadow, reading: StopReading, *, sequence: int, at: datetime
+) -> tuple[StopShadow, bool]:
+    """Record one evaluated update; the bool is true on the first would-fire update."""
+    first = shadow.first_fire_at is None and reading.shadow_fires
+    update: dict[str, object] = {
+        "evaluated_updates": shadow.evaluated_updates + 1,
+        "last_sequence": sequence,
+        "last_mid_points": reading.mid_points,
+        "last_executable_points": reading.executable_points,
+    }
+    if first:
+        update.update(
+            first_fire_at=at,
+            first_fire_sequence=sequence,
+            first_fire_points=reading.executable_points,
+        )
+    return shadow.model_copy(update=update), first

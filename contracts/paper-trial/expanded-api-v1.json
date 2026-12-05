@@ -59,73 +59,7 @@
         "title": "BasketRequest",
         "type": "object"
       },
-      "EntryAcceptance": {
-        "additionalProperties": false,
-        "description": "Explicit final-price limits pinned by the strategy's executable policy.",
-        "properties": {
-          "flag_maximum_loss_above_inr": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Flag Maximum Loss Above Inr"
-          },
-          "kind": {
-            "enum": [
-              "CREDIT",
-              "DEBIT"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "maximum_debit_points": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Maximum Debit Points"
-          },
-          "maximum_loss_inr": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Maximum Loss Inr"
-          },
-          "minimum_credit_points": {
-            "anyOf": [
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Minimum Credit Points"
-          }
-        },
-        "required": [
-          "kind"
-        ],
-        "title": "EntryAcceptance",
-        "type": "object"
-      },
+      "EntryAcceptance": {},
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -200,7 +134,7 @@
         "title": "ExpandedParameters",
         "type": "object"
       },
-      "HistoricalBaseline": {
+      "HistoricalBaseline-Input": {
         "additionalProperties": false,
         "properties": {
           "baseline_version": {
@@ -250,6 +184,22 @@
             "format": "date",
             "title": "Expiry",
             "type": "string"
+          },
+          "maximum_loss_inr": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Loss Inr"
           },
           "net_pnl_inr": {
             "anyOf": [
@@ -323,6 +273,120 @@
         "title": "HistoricalBaseline",
         "type": "object"
       },
+      "HistoricalBaseline-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Baseline Version",
+            "type": "string"
+          },
+          "basket_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Basket Hash",
+            "type": "string"
+          },
+          "entry_cash_points": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Entry Cash Points",
+            "type": "string"
+          },
+          "entry_day": {
+            "format": "date",
+            "title": "Entry Day",
+            "type": "string"
+          },
+          "exit_cost_points": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Cost Points"
+          },
+          "expiry": {
+            "format": "date",
+            "title": "Expiry",
+            "type": "string"
+          },
+          "maximum_loss_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Loss Inr"
+          },
+          "net_pnl_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net Pnl Inr",
+            "type": "string"
+          },
+          "policy_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Policy Hash",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "source_reference": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Source Reference",
+            "type": "string"
+          },
+          "source_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "spot": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spot"
+          },
+          "timing": {
+            "const": "COMPLETED_CANDLE_CAUSAL",
+            "title": "Timing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position_id",
+          "entry_day",
+          "expiry",
+          "basket_hash",
+          "policy_hash",
+          "baseline_version",
+          "source_reference",
+          "source_sha256",
+          "timing",
+          "entry_cash_points",
+          "exit_cost_points",
+          "net_pnl_inr"
+        ],
+        "title": "HistoricalBaseline",
+        "type": "object"
+      },
       "IntentAction": {
         "enum": [
           "ENTRY",
@@ -331,12 +395,201 @@
         "title": "IntentAction",
         "type": "string"
       },
+      "OptionAssessment": {
+        "additionalProperties": true,
+        "properties": {
+          "baseline_bundle_hash": {
+            "title": "Baseline Bundle Hash",
+            "type": "string"
+          },
+          "baseline_provenance": {
+            "title": "Baseline Provenance",
+            "type": "string"
+          },
+          "completed_trades": {
+            "title": "Completed Trades",
+            "type": "integer"
+          },
+          "counted_trial": {
+            "const": false,
+            "default": false,
+            "title": "Counted Trial",
+            "type": "boolean"
+          },
+          "criteria": {
+            "$ref": "#/components/schemas/OptionAssessmentCriteria"
+          },
+          "criteria_met": {
+            "title": "Criteria Met",
+            "type": "boolean"
+          },
+          "entry_delays": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OptionEntryDelay"
+            },
+            "description": "Keyed by position id",
+            "title": "Entry Delays",
+            "type": "object"
+          },
+          "entry_signal_basis": {
+            "title": "Entry Signal Basis",
+            "type": "string"
+          },
+          "entry_signals": {
+            "title": "Entry Signals",
+            "type": "integer"
+          },
+          "filled_entries": {
+            "title": "Filled Entries",
+            "type": "integer"
+          },
+          "fixture_only": {
+            "title": "Fixture Only",
+            "type": "boolean"
+          },
+          "live_acceptance_status": {
+            "enum": [
+              "CONTROLLED_ONLY",
+              "MEASUREMENT_AND_COUNTED_POLICY_ACCEPTANCE_REQUIRED"
+            ],
+            "title": "Live Acceptance Status",
+            "type": "string"
+          },
+          "matched": {
+            "items": {
+              "$ref": "#/components/schemas/OptionAssessmentMatch"
+            },
+            "title": "Matched",
+            "type": "array"
+          },
+          "mean_exit_cost_allowance_points": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Exit Cost Allowance Points"
+          },
+          "mean_exit_cost_excess_points": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Exit Cost Excess Points"
+          },
+          "mean_paper_minus_backtest_pnl_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Paper Minus Backtest Pnl Inr"
+          },
+          "mismatched": {
+            "items": {
+              "$ref": "#/components/schemas/OptionAssessmentPosition"
+            },
+            "title": "Mismatched",
+            "type": "array"
+          },
+          "official_settlements": {
+            "title": "Official Settlements",
+            "type": "integer"
+          },
+          "pre_execution_skips": {
+            "items": {
+              "$ref": "#/components/schemas/OptionPreExecutionSkip"
+            },
+            "title": "Pre Execution Skips",
+            "type": "array"
+          },
+          "profitability_is_execution_pass_criterion": {
+            "const": false,
+            "default": false,
+            "title": "Profitability Is Execution Pass Criterion",
+            "type": "boolean"
+          },
+          "quote_exit_delays": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Seconds from exit trigger to fill keyed by position id; null while pending",
+            "title": "Quote Exit Delays",
+            "type": "object"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/StrategyScope"
+          },
+          "unmatched": {
+            "items": {
+              "$ref": "#/components/schemas/OptionAssessmentPosition"
+            },
+            "title": "Unmatched",
+            "type": "array"
+          },
+          "unused_baseline_position_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Unused Baseline Position Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scope",
+          "fixture_only",
+          "criteria",
+          "criteria_met",
+          "live_acceptance_status",
+          "baseline_provenance",
+          "baseline_bundle_hash",
+          "entry_signal_basis",
+          "pre_execution_skips",
+          "entry_delays",
+          "entry_signals",
+          "filled_entries",
+          "completed_trades",
+          "official_settlements",
+          "quote_exit_delays",
+          "matched",
+          "unmatched",
+          "mismatched",
+          "unused_baseline_position_ids",
+          "mean_paper_minus_backtest_pnl_inr",
+          "mean_exit_cost_excess_points",
+          "mean_exit_cost_allowance_points"
+        ],
+        "title": "OptionAssessment",
+        "type": "object"
+      },
       "OptionAssessmentBody": {
         "additionalProperties": false,
         "properties": {
           "baselines": {
             "items": {
-              "$ref": "#/components/schemas/HistoricalBaseline"
+              "$ref": "#/components/schemas/HistoricalBaseline-Input"
             },
             "maxItems": 100,
             "title": "Baselines",
@@ -359,12 +612,221 @@
         "title": "OptionAssessmentBody",
         "type": "object"
       },
+      "OptionAssessmentCriteria": {
+        "additionalProperties": true,
+        "properties": {
+          "all_exits_within_300_seconds": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PENDING",
+              "NOT_APPLICABLE"
+            ],
+            "title": "All Exits Within 300 Seconds",
+            "type": "string"
+          },
+          "entry_credit": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PENDING",
+              "NOT_APPLICABLE"
+            ],
+            "title": "Entry Credit",
+            "type": "string"
+          },
+          "entry_fill_rate": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PENDING",
+              "NOT_APPLICABLE"
+            ],
+            "title": "Entry Fill Rate",
+            "type": "string"
+          },
+          "exit_cost": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PENDING",
+              "NOT_APPLICABLE"
+            ],
+            "title": "Exit Cost",
+            "type": "string"
+          },
+          "exits_within_60_seconds": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PENDING",
+              "NOT_APPLICABLE"
+            ],
+            "title": "Exits Within 60 Seconds",
+            "type": "string"
+          },
+          "historical_alignment": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PENDING",
+              "NOT_APPLICABLE"
+            ],
+            "title": "Historical Alignment",
+            "type": "string"
+          },
+          "mean_pnl_delta": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PENDING",
+              "NOT_APPLICABLE"
+            ],
+            "title": "Mean Pnl Delta",
+            "type": "string"
+          },
+          "minimum_completed_trades": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PENDING",
+              "NOT_APPLICABLE"
+            ],
+            "title": "Minimum Completed Trades",
+            "type": "string"
+          },
+          "official_settlement_reconciliation": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PENDING",
+              "NOT_APPLICABLE"
+            ],
+            "title": "Official Settlement Reconciliation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "minimum_completed_trades",
+          "entry_fill_rate",
+          "historical_alignment",
+          "entry_credit",
+          "exit_cost",
+          "mean_pnl_delta",
+          "exits_within_60_seconds",
+          "all_exits_within_300_seconds",
+          "official_settlement_reconciliation"
+        ],
+        "title": "OptionAssessmentCriteria",
+        "type": "object"
+      },
+      "OptionAssessmentMatch": {
+        "additionalProperties": true,
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/HistoricalBaseline-Output"
+          },
+          "basket_hash": {
+            "title": "Basket Hash",
+            "type": "string"
+          },
+          "entry_day": {
+            "format": "date",
+            "title": "Entry Day",
+            "type": "string"
+          },
+          "expiry": {
+            "format": "date",
+            "title": "Expiry",
+            "type": "string"
+          },
+          "paper_entry_cash_points": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paper Entry Cash Points",
+            "type": "string"
+          },
+          "paper_exit_cost_points": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper Exit Cost Points"
+          },
+          "paper_net_pnl_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paper Net Pnl Inr",
+            "type": "string"
+          },
+          "policy_hash": {
+            "title": "Policy Hash",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position_id",
+          "entry_day",
+          "expiry",
+          "basket_hash",
+          "policy_hash",
+          "paper_entry_cash_points",
+          "paper_exit_cost_points",
+          "paper_net_pnl_inr",
+          "baseline"
+        ],
+        "title": "OptionAssessmentMatch",
+        "type": "object"
+      },
+      "OptionAssessmentPosition": {
+        "additionalProperties": true,
+        "properties": {
+          "basket_hash": {
+            "title": "Basket Hash",
+            "type": "string"
+          },
+          "entry_day": {
+            "format": "date",
+            "title": "Entry Day",
+            "type": "string"
+          },
+          "expiry": {
+            "format": "date",
+            "title": "Expiry",
+            "type": "string"
+          },
+          "policy_hash": {
+            "title": "Policy Hash",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position_id",
+          "entry_day",
+          "expiry",
+          "basket_hash",
+          "policy_hash"
+        ],
+        "title": "OptionAssessmentPosition",
+        "type": "object"
+      },
       "OptionAssessmentReport": {
         "properties": {
           "assessment": {
-            "additionalProperties": true,
-            "title": "Assessment",
-            "type": "object"
+            "$ref": "#/components/schemas/OptionAssessment"
           },
           "trials": {
             "items": {
@@ -387,12 +849,47 @@
         "title": "OptionAssessmentReport",
         "type": "object"
       },
+      "OptionAuditEvent": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "description": "Event-type specific audit payload",
+            "title": "Payload",
+            "type": "object"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence",
+          "type",
+          "version",
+          "payload",
+          "created_at"
+        ],
+        "title": "OptionAuditEvent",
+        "type": "object"
+      },
       "OptionAuditPage": {
         "properties": {
           "items": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/OptionAuditEvent"
             },
             "title": "Items",
             "type": "array"
@@ -437,6 +934,307 @@
           "legs"
         ],
         "title": "OptionBasket",
+        "type": "object"
+      },
+      "OptionBookMeasurement": {
+        "additionalProperties": true,
+        "properties": {
+          "ask_quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionDistribution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bid_quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionDistribution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_at": {
+            "format": "date-time",
+            "title": "First At",
+            "type": "string"
+          },
+          "gap_seconds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionDistribution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "spread_points": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionDistribution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updates": {
+            "title": "Updates",
+            "type": "integer"
+          },
+          "updates_by_ist_minute": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Updates By Ist Minute",
+            "type": "object"
+          }
+        },
+        "required": [
+          "updates",
+          "first_at",
+          "last_at",
+          "updates_by_ist_minute",
+          "gap_seconds",
+          "spread_points",
+          "bid_quantity",
+          "ask_quantity"
+        ],
+        "title": "OptionBookMeasurement",
+        "type": "object"
+      },
+      "OptionCandle": {
+        "properties": {
+          "close": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Close",
+            "type": "string"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "high": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "High",
+            "type": "string"
+          },
+          "low": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Low",
+            "type": "string"
+          },
+          "open": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Open",
+            "type": "string"
+          },
+          "revision_sequence": {
+            "title": "Revision Sequence",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume",
+          "revision_sequence"
+        ],
+        "title": "OptionCandle",
+        "type": "object"
+      },
+      "OptionCandlePage": {
+        "properties": {
+          "basis": {
+            "const": "COMMITTED_JOURNAL_THROUGH_EVALUATED_CURSOR",
+            "default": "COMMITTED_JOURNAL_THROUGH_EVALUATED_CURSOR",
+            "title": "Basis",
+            "type": "string"
+          },
+          "from_day": {
+            "format": "date",
+            "title": "From Day",
+            "type": "string"
+          },
+          "incomplete_bars_skipped": {
+            "description": "Committed bars without open/high/low/close, omitted from items",
+            "title": "Incomplete Bars Skipped",
+            "type": "integer"
+          },
+          "instrument_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument Key"
+          },
+          "interval": {
+            "const": "PROVIDER_COMPLETED_BAR",
+            "default": "PROVIDER_COMPLETED_BAR",
+            "title": "Interval",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OptionCandle"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "provenance": {
+            "enum": [
+              "SYNTHETIC",
+              "REAL_FEED"
+            ],
+            "title": "Provenance",
+            "type": "string"
+          },
+          "series": {
+            "enum": [
+              "SPOT",
+              "VIX"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "to_day": {
+            "format": "date",
+            "title": "To Day",
+            "type": "string"
+          },
+          "trial_id": {
+            "format": "uuid",
+            "title": "Trial Id",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial_id",
+          "series",
+          "instrument_key",
+          "from_day",
+          "to_day",
+          "provenance",
+          "items",
+          "truncated",
+          "incomplete_bars_skipped"
+        ],
+        "title": "OptionCandlePage",
+        "type": "object"
+      },
+      "OptionCaptureGap": {
+        "additionalProperties": true,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sequence",
+          "at",
+          "payload"
+        ],
+        "title": "OptionCaptureGap",
+        "type": "object"
+      },
+      "OptionCatalogue": {
+        "properties": {
+          "pending_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/OptionPendingDecision"
+            },
+            "title": "Pending Decisions",
+            "type": "array"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/OptionReasonEntry"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "unknown_code_guidance": {
+            "title": "Unknown Code Guidance",
+            "type": "string"
+          },
+          "version": {
+            "const": "stockbot.expanded-paper-api.v1",
+            "default": "stockbot.expanded-paper-api.v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reasons",
+          "pending_decisions",
+          "unknown_code_guidance"
+        ],
+        "title": "OptionCatalogue",
         "type": "object"
       },
       "OptionClosedResult": {
@@ -885,12 +1683,109 @@
         "title": "OptionCycleAction",
         "type": "object"
       },
+      "OptionDecision": {
+        "properties": {
+          "available_at": {
+            "description": "When the deciding input became available",
+            "format": "date-time",
+            "title": "Available At",
+            "type": "string"
+          },
+          "code_digest": {
+            "title": "Code Digest",
+            "type": "string"
+          },
+          "feature_references": {
+            "additionalProperties": true,
+            "title": "Feature References",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_references": {
+            "additionalProperties": true,
+            "title": "Input References",
+            "type": "object"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "outputs": {
+            "additionalProperties": true,
+            "title": "Outputs",
+            "type": "object"
+          },
+          "policy_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Digest"
+          },
+          "reasons": {
+            "description": "Reason codes; see GET /option-trials/catalogue",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "source_sequence": {
+            "title": "Source Sequence",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_sequence",
+          "ordinal",
+          "available_at",
+          "type",
+          "reasons",
+          "outputs",
+          "input_references",
+          "feature_references",
+          "code_digest",
+          "policy_digest"
+        ],
+        "title": "OptionDecision",
+        "type": "object"
+      },
+      "OptionDecisionCursor": {
+        "properties": {
+          "after_ordinal": {
+            "title": "After Ordinal",
+            "type": "integer"
+          },
+          "after_sequence": {
+            "title": "After Sequence",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "after_sequence",
+          "after_ordinal"
+        ],
+        "title": "OptionDecisionCursor",
+        "type": "object"
+      },
       "OptionDecisionPage": {
         "properties": {
           "items": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/OptionDecision"
             },
             "title": "Items",
             "type": "array"
@@ -898,16 +1793,12 @@
           "next_cursor": {
             "anyOf": [
               {
-                "additionalProperties": {
-                  "type": "integer"
-                },
-                "type": "object"
+                "$ref": "#/components/schemas/OptionDecisionCursor"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Next Cursor"
+            ]
           },
           "version": {
             "const": "stockbot.expanded-paper-api.v1",
@@ -921,6 +1812,32 @@
           "next_cursor"
         ],
         "title": "OptionDecisionPage",
+        "type": "object"
+      },
+      "OptionDistribution": {
+        "properties": {
+          "max": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Max",
+            "type": "string"
+          },
+          "median": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Median",
+            "type": "string"
+          },
+          "min": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Min",
+            "type": "string"
+          }
+        },
+        "required": [
+          "min",
+          "median",
+          "max"
+        ],
+        "title": "OptionDistribution",
         "type": "object"
       },
       "OptionDraftCreate": {
@@ -1044,6 +1961,26 @@
           "shadow"
         ],
         "title": "OptionDraftReceipt",
+        "type": "object"
+      },
+      "OptionEntryDelay": {
+        "properties": {
+          "trigger_to_fill_seconds": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Trigger To Fill Seconds",
+            "type": "string"
+          },
+          "trigger_to_first_qualified_seconds": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Trigger To First Qualified Seconds",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trigger_to_first_qualified_seconds",
+          "trigger_to_fill_seconds"
+        ],
+        "title": "OptionEntryDelay",
         "type": "object"
       },
       "OptionFeedStatus": {
@@ -1178,6 +2115,91 @@
         "title": "OptionFeedStatus",
         "type": "object"
       },
+      "OptionFillRecord": {
+        "additionalProperties": true,
+        "properties": {
+          "book_sequence": {
+            "title": "Book Sequence",
+            "type": "integer"
+          },
+          "filled_at": {
+            "format": "date-time",
+            "title": "Filled At",
+            "type": "string"
+          },
+          "instrument_key": {
+            "title": "Instrument Key",
+            "type": "string"
+          },
+          "intent_id": {
+            "format": "uuid",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "leg_ordinal": {
+            "title": "Leg Ordinal",
+            "type": "integer"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "price": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Price",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "BUY",
+              "SELL"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "simulator_version": {
+            "title": "Simulator Version",
+            "type": "string"
+          },
+          "stream_id": {
+            "format": "uuid",
+            "title": "Stream Id",
+            "type": "string"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "intent_id",
+          "leg_ordinal",
+          "stream_id",
+          "book_sequence",
+          "instrument_key",
+          "side",
+          "units",
+          "price",
+          "observed_at",
+          "filled_at",
+          "recorded_at",
+          "simulator_version"
+        ],
+        "title": "OptionFillRecord",
+        "type": "object"
+      },
       "OptionFinancialReport": {
         "properties": {
           "account_initialized": {
@@ -1220,8 +2242,7 @@
           },
           "fills": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/OptionFillRecord"
             },
             "title": "Fills",
             "type": "array"
@@ -1233,8 +2254,7 @@
           },
           "ledger": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/OptionLedgerRecord"
             },
             "title": "Ledger",
             "type": "array"
@@ -1243,10 +2263,19 @@
             "title": "Official Settlement Count",
             "type": "integer"
           },
+          "open_margin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OptionOpenMargin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "positions": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/OptionPositionRecord"
             },
             "title": "Positions",
             "type": "array"
@@ -1280,8 +2309,7 @@
           },
           "settlements": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/OptionSettlementRecord"
             },
             "title": "Settlements",
             "type": "array"
@@ -1338,6 +2366,7 @@
       "OptionLatestDecision": {
         "properties": {
           "available_at": {
+            "description": "When the deciding input became available",
             "format": "date-time",
             "title": "Available At",
             "type": "string"
@@ -1382,6 +2411,7 @@
             "title": "Policy Digest"
           },
           "reasons": {
+            "description": "Reason codes; see GET /option-trials/catalogue",
             "items": {
               "type": "string"
             },
@@ -1411,6 +2441,71 @@
           "policy_digest"
         ],
         "title": "OptionLatestDecision",
+        "type": "object"
+      },
+      "OptionLedgerRecord": {
+        "additionalProperties": true,
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "intent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Id"
+          },
+          "kind": {
+            "enum": [
+              "CASH_FLOW",
+              "FEE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "settlement_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settlement Id"
+          }
+        },
+        "required": [
+          "session_id",
+          "sequence",
+          "intent_id",
+          "ordinal",
+          "kind",
+          "amount"
+        ],
+        "title": "OptionLedgerRecord",
         "type": "object"
       },
       "OptionLeg": {
@@ -1472,6 +2567,96 @@
         "title": "OptionLeg",
         "type": "object"
       },
+      "OptionMeasurement": {
+        "additionalProperties": true,
+        "properties": {
+          "books": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OptionBookMeasurement"
+            },
+            "description": "Keyed by instrument key",
+            "title": "Books",
+            "type": "object"
+          },
+          "capture_gaps": {
+            "items": {
+              "$ref": "#/components/schemas/OptionCaptureGap"
+            },
+            "title": "Capture Gaps",
+            "type": "array"
+          },
+          "coverage": {
+            "const": "OBSERVED_COMMITTED_INPUTS_ONLY",
+            "title": "Coverage",
+            "type": "string"
+          },
+          "execution_qualification_evaluated": {
+            "const": false,
+            "default": false,
+            "title": "Execution Qualification Evaluated",
+            "type": "boolean"
+          },
+          "keys_without_book_updates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keys Without Book Updates",
+            "type": "array"
+          },
+          "observed_day_count": {
+            "title": "Observed Day Count",
+            "type": "integer"
+          },
+          "observed_ist_days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Observed Ist Days",
+            "type": "array"
+          },
+          "policy_acceptance": {
+            "const": "PARTNER_REVIEW_REQUIRED",
+            "title": "Policy Acceptance",
+            "type": "string"
+          },
+          "quote_max_age_ms_provisional": {
+            "title": "Quote Max Age Ms Provisional",
+            "type": "integer"
+          },
+          "rows_examined": {
+            "title": "Rows Examined",
+            "type": "integer"
+          },
+          "scoped_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scoped Keys",
+            "type": "array"
+          },
+          "unobserved_minutes": {
+            "const": "NOT_ASSUMED_COVERED",
+            "title": "Unobserved Minutes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "coverage",
+          "policy_acceptance",
+          "quote_max_age_ms_provisional",
+          "observed_ist_days",
+          "observed_day_count",
+          "unobserved_minutes",
+          "rows_examined",
+          "scoped_keys",
+          "keys_without_book_updates",
+          "books",
+          "capture_gaps"
+        ],
+        "title": "OptionMeasurement",
+        "type": "object"
+      },
       "OptionMeasurementReport": {
         "properties": {
           "checkpoint_at": {
@@ -1492,9 +2677,7 @@
             "type": "string"
           },
           "measurement": {
-            "additionalProperties": true,
-            "title": "Measurement",
-            "type": "object"
+            "$ref": "#/components/schemas/OptionMeasurement"
           },
           "to_day": {
             "format": "date",
@@ -1588,6 +2771,200 @@
           "trial_ids"
         ],
         "title": "OptionOpenExposure",
+        "type": "object"
+      },
+      "OptionOpenMargin": {
+        "description": "D06: margin over every simulated position open at the end of the report day.",
+        "properties": {
+          "as_of_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Day"
+          },
+          "by_basis": {
+            "additionalProperties": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "By Basis",
+            "type": "object"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "currency": {
+            "const": "INR",
+            "default": "INR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "missing_margin_count": {
+            "title": "Missing Margin Count",
+            "type": "integer"
+          },
+          "open_position_count": {
+            "title": "Open Position Count",
+            "type": "integer"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/OptionOpenMarginPosition"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "total_margin": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Margin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "total_margin",
+          "open_position_count",
+          "missing_margin_count",
+          "complete",
+          "by_basis",
+          "positions"
+        ],
+        "title": "OptionOpenMargin",
+        "type": "object"
+      },
+      "OptionOpenMarginPosition": {
+        "properties": {
+          "index": {
+            "title": "Index",
+            "type": "string"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no margin or maximum loss was recorded",
+            "title": "Margin"
+          },
+          "margin_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ASSUMED (maximum loss x 1.5) or provider",
+            "title": "Margin Basis"
+          },
+          "margin_source": {
+            "enum": [
+              "RECORDED",
+              "DERIVED",
+              "MISSING"
+            ],
+            "title": "Margin Source",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "shadow": {
+            "default": false,
+            "title": "Shadow",
+            "type": "boolean"
+          },
+          "trial_id": {
+            "format": "uuid",
+            "title": "Trial Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial_id",
+          "position_id",
+          "model",
+          "index",
+          "margin",
+          "margin_basis",
+          "margin_source"
+        ],
+        "title": "OptionOpenMarginPosition",
+        "type": "object"
+      },
+      "OptionPendingDecision": {
+        "properties": {
+          "affects": {
+            "title": "Affects",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Workspace path of the dated partner decision record.",
+            "title": "Record"
+          },
+          "resolved_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Date of the partner answer that resolved this decision.",
+            "title": "Resolved On"
+          },
+          "status": {
+            "enum": [
+              "AWAITING_PARTNER",
+              "RESOLVED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "affects",
+          "status"
+        ],
+        "title": "OptionPendingDecision",
         "type": "object"
       },
       "OptionPeriodAmounts": {
@@ -1823,6 +3200,104 @@
         "title": "OptionPeriodReport",
         "type": "object"
       },
+      "OptionPolicyCandidate": {
+        "properties": {
+          "approval_at": {
+            "format": "date-time",
+            "title": "Approval At",
+            "type": "string"
+          },
+          "approval_identity": {
+            "title": "Approval Identity",
+            "type": "string"
+          },
+          "body_hash": {
+            "title": "Body Hash",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "body_hash",
+          "approval_identity",
+          "approval_at"
+        ],
+        "title": "OptionPolicyCandidate",
+        "type": "object"
+      },
+      "OptionPolicyCandidates": {
+        "properties": {
+          "basis": {
+            "const": "APPROVED_REAL_POLICIES_PASSING_DRAFT_CHECKS",
+            "default": "APPROVED_REAL_POLICIES_PASSING_DRAFT_CHECKS",
+            "title": "Basis",
+            "type": "string"
+          },
+          "calendar": {
+            "items": {
+              "$ref": "#/components/schemas/OptionPolicyCandidate"
+            },
+            "title": "Calendar",
+            "type": "array"
+          },
+          "feature": {
+            "items": {
+              "$ref": "#/components/schemas/OptionPolicyCandidate"
+            },
+            "title": "Feature",
+            "type": "array"
+          },
+          "instrument_manifest": {
+            "items": {
+              "$ref": "#/components/schemas/OptionPolicyCandidate"
+            },
+            "title": "Instrument Manifest",
+            "type": "array"
+          },
+          "paper": {
+            "items": {
+              "$ref": "#/components/schemas/OptionPolicyCandidate"
+            },
+            "title": "Paper",
+            "type": "array"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "feature_policy_id, calendar_policy_id, instrument_manifest_id and paper_policy_id when exactly one candidate exists for every kind; otherwise null and the operator chooses. Draft creation revalidates the chosen identities.",
+            "title": "Selection"
+          }
+        },
+        "required": [
+          "feature",
+          "calendar",
+          "instrument_manifest",
+          "paper",
+          "selection"
+        ],
+        "title": "OptionPolicyCandidates",
+        "type": "object"
+      },
       "OptionPosition": {
         "additionalProperties": false,
         "description": "Current position projection; fills/accounting remain the executor's responsibility.",
@@ -1845,6 +3320,113 @@
           "status"
         ],
         "title": "OptionPosition",
+        "type": "object"
+      },
+      "OptionPositionRecord": {
+        "additionalProperties": true,
+        "properties": {
+          "entry_intent_id": {
+            "format": "uuid",
+            "title": "Entry Intent Id",
+            "type": "string"
+          },
+          "exit_intent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Intent Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "realized_gross": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Realized Gross"
+          },
+          "realized_net": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Realized Net"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "settlement_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settlement Id"
+          },
+          "status": {
+            "enum": [
+              "OPEN",
+              "CLOSED",
+              "UNRESOLVED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "id",
+          "entry_intent_id",
+          "exit_intent_id",
+          "status",
+          "realized_gross",
+          "realized_net"
+        ],
+        "title": "OptionPositionRecord",
+        "type": "object"
+      },
+      "OptionPreExecutionSkip": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "trial_id": {
+            "format": "uuid",
+            "title": "Trial Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial_id",
+          "reason"
+        ],
+        "title": "OptionPreExecutionSkip",
         "type": "object"
       },
       "OptionPreflightBody": {
@@ -1885,6 +3467,37 @@
         "title": "OptionPreflightBody",
         "type": "object"
       },
+      "OptionPreflightReadiness": {
+        "properties": {
+          "blocking": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocking",
+            "type": "array"
+          },
+          "deferred_to_start": {
+            "description": "Checks that can only run at capture-time admission",
+            "items": {
+              "type": "string"
+            },
+            "title": "Deferred To Start",
+            "type": "array"
+          },
+          "eligible": {
+            "description": "True when no blocking check remains. START is still revalidated against the committed capture, so this is not a start authorization.",
+            "title": "Eligible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eligible",
+          "blocking",
+          "deferred_to_start"
+        ],
+        "title": "OptionPreflightReadiness",
+        "type": "object"
+      },
       "OptionPreflightResult": {
         "properties": {
           "as_of": {
@@ -1902,12 +3515,14 @@
           "can_create": {
             "const": false,
             "default": false,
+            "description": "Deprecated; always false. Read readiness.eligible.",
             "title": "Can Create",
             "type": "boolean"
           },
           "can_start": {
             "const": false,
             "default": false,
+            "description": "Deprecated; always false. Read readiness.eligible.",
             "title": "Can Start",
             "type": "boolean"
           },
@@ -1941,6 +3556,9 @@
             ],
             "title": "Next Entry At"
           },
+          "policy_candidates": {
+            "$ref": "#/components/schemas/OptionPolicyCandidates"
+          },
           "preparation_current": {
             "title": "Preparation Current",
             "type": "boolean"
@@ -1958,6 +3576,9 @@
             "format": "uuid",
             "title": "Preparation Id",
             "type": "string"
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/OptionPreflightReadiness"
           },
           "scheduled_actions": {
             "items": {
@@ -2003,7 +3624,9 @@
           "next_entry_at",
           "existing_cycle_trial_id",
           "unresolved_trial_id",
-          "blockers"
+          "blockers",
+          "readiness",
+          "policy_candidates"
         ],
         "title": "OptionPreflightResult",
         "type": "object"
@@ -2022,8 +3645,7 @@
           },
           "items": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/OptionPreparationSummary"
             },
             "title": "Items",
             "type": "array"
@@ -2041,6 +3663,126 @@
           "items"
         ],
         "title": "OptionPreparationPage",
+        "type": "object"
+      },
+      "OptionPreparationSummary": {
+        "additionalProperties": true,
+        "properties": {
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "body_hash": {
+            "title": "Body Hash",
+            "type": "string"
+          },
+          "data_prepared": {
+            "title": "Data Prepared",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "index": {
+            "$ref": "#/components/schemas/OptionIndex"
+          },
+          "official_close_history_imported": {
+            "title": "Official Close History Imported",
+            "type": "boolean"
+          },
+          "option_books_verified": {
+            "const": false,
+            "default": false,
+            "title": "Option Books Verified",
+            "type": "boolean"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "prepared_at": {
+            "format": "date-time",
+            "title": "Prepared At",
+            "type": "string"
+          },
+          "required_instruments": {
+            "title": "Required Instruments",
+            "type": "integer"
+          },
+          "scheduled_actions": {
+            "title": "Scheduled Actions",
+            "type": "integer"
+          },
+          "session_date": {
+            "format": "date",
+            "title": "Session Date",
+            "type": "string"
+          },
+          "strategy_activation": {
+            "const": false,
+            "default": false,
+            "title": "Strategy Activation",
+            "type": "boolean"
+          },
+          "subscription_cap": {
+            "title": "Subscription Cap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "owner",
+          "index",
+          "session_date",
+          "prepared_at",
+          "data_prepared",
+          "blockers",
+          "required_instruments",
+          "subscription_cap",
+          "body_hash",
+          "scheduled_actions",
+          "official_close_history_imported"
+        ],
+        "title": "OptionPreparationSummary",
+        "type": "object"
+      },
+      "OptionReasonEntry": {
+        "properties": {
+          "category": {
+            "enum": [
+              "ENTRY",
+              "SKIP",
+              "EXIT",
+              "SETTLEMENT",
+              "FEED",
+              "OPERATOR",
+              "RUNTIME",
+              "BLOCKED",
+              "PREFLIGHT"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "category",
+          "summary"
+        ],
+        "title": "OptionReasonEntry",
         "type": "object"
       },
       "OptionScheduleStatus": {
@@ -2159,6 +3901,63 @@
           "skip_reason"
         ],
         "title": "OptionScheduledAction",
+        "type": "object"
+      },
+      "OptionSettlementRecord": {
+        "additionalProperties": true,
+        "properties": {
+          "applied_at": {
+            "format": "date-time",
+            "title": "Applied At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_sequence": {
+            "title": "Input Sequence",
+            "type": "integer"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "publication_id": {
+            "format": "uuid",
+            "title": "Publication Id",
+            "type": "string"
+          },
+          "result": {
+            "additionalProperties": true,
+            "description": "Settlement result including official evidence",
+            "title": "Result",
+            "type": "object"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "stream_id": {
+            "format": "uuid",
+            "title": "Stream Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "id",
+          "position_id",
+          "publication_id",
+          "stream_id",
+          "input_sequence",
+          "applied_at",
+          "result"
+        ],
+        "title": "OptionSettlementRecord",
         "type": "object"
       },
       "OptionSetup": {
@@ -2580,6 +4379,15 @@
             "title": "Fixture Only",
             "type": "boolean"
           },
+          "provenance": {
+            "description": "SYNTHETIC for controlled fixture sessions, REAL_FEED for sessions bound to provider capture. Replays are read-only diagnostics and are never saved as sessions.",
+            "enum": [
+              "SYNTHETIC",
+              "REAL_FEED"
+            ],
+            "title": "Provenance",
+            "type": "string"
+          },
           "reason": {
             "anyOf": [
               {
@@ -2616,6 +4424,7 @@
           "trial_id",
           "scope",
           "fixture_only",
+          "provenance",
           "state",
           "reason",
           "revision",
@@ -2830,9 +4639,9 @@
     }
   },
   "info": {
-    "description": "Saved expanded sessions only. Queued commands are not fills. Includes scoped feed observations and reconciled current paper accounts. Creation produces approved-policy drafts only. START is queued and revalidated against the committed capture. Per-trial date/ISO-week/expiry reports and bounded daily CSV are available. Selected-session primary/shadow and Model 6/hedge summaries are descriptive only; Journal measurement and exact-scope execution assessment accept declared aligned baselines without conferring counted live-trial acceptance.",
+    "description": "Saved expanded sessions only. Queued commands are not fills. Includes scoped feed observations and reconciled current paper accounts. Creation produces approved-policy drafts only. START is queued and revalidated against the committed capture. Per-trial date/ISO-week/expiry reports and bounded daily CSV are available. Selected-session primary/shadow and Model 6/hedge summaries are descriptive only; Journal measurement and exact-scope execution assessment accept declared aligned baselines without conferring counted live-trial acceptance. 1.1.0 adds typed report rows, preflight readiness and approved-policy discovery, a reason/decision catalogue, session provenance and committed index candles; all additions are backward compatible. 1.2.0 marks partner decisions D01\u2013D06 resolved (resolved_on, record), adds partner-rule reason codes and optional entry-acceptance margin fields; backward compatible.",
     "title": "StockBOT expanded paper inspection and controls",
-    "version": "1.0.0"
+    "version": "1.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3049,6 +4858,56 @@
           }
         },
         "summary": "Create Draft",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/catalogue": {
+      "get": {
+        "operationId": "reason_catalogue_api_v1_option_trials_catalogue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionCatalogue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Reason Catalogue",
         "tags": [
           "expanded-paper-trials"
         ]
@@ -3649,6 +5508,102 @@
           }
         },
         "summary": "Daily Csv",
+        "tags": [
+          "expanded-paper-trials"
+        ]
+      }
+    },
+    "/api/v1/option-trials/{trial_id}/candles": {
+      "get": {
+        "operationId": "candles_api_v1_option_trials__trial_id__candles_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "series",
+            "required": false,
+            "schema": {
+              "default": "SPOT",
+              "enum": [
+                "SPOT",
+                "VIX"
+              ],
+              "title": "Series",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionCandlePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A valid local session is required"
+          },
+          "404": {
+            "description": "Owned expanded trial or command was not found"
+          },
+          "409": {
+            "description": "Saved state, revision, idempotency or feature gate conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "summary": "Candles",
         "tags": [
           "expanded-paper-trials"
         ]

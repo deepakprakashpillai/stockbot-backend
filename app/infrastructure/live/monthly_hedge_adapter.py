@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from app.domain.live.monthly_hedge import MonthlyHedgeAdapter
+from app.domain.live.monthly_hedge import MonthlyHedgeAdapter, MonthlyHedgePartnerAdapter
 from app.domain.live.values import canonical_hash
 from app.infrastructure.live.model6_adapter import model6_artifact_hash
 
@@ -19,3 +19,8 @@ def monthly_hedge_artifact_hash() -> str:
 
 def monthly_hedge_adapter() -> MonthlyHedgeAdapter:
     return MonthlyHedgeAdapter(monthly_hedge_artifact_hash())
+
+
+def monthly_hedge_partner_adapter() -> MonthlyHedgePartnerAdapter:
+    """NIFTY monthly hedge with partner D03 strike rules."""
+    return MonthlyHedgePartnerAdapter(monthly_hedge_artifact_hash())
