@@ -22,7 +22,11 @@ def test_live_runtime_is_opt_in_and_token_isolated(compose_path: str) -> None:
     assert "restart" not in runtime
     assert runtime["environment"]["UPSTOX_TOKEN_FILE"] == TOKEN_MOUNT
     for flag in ("LIVE_DATA_ENABLED", "LIVE_TRIALS_ENABLED", "LIVE_PAPER_ENABLED"):
-        assert runtime["environment"][flag] == "false"
+        # Local compose hard-codes off; the VPS reads its server-only env file, default off.
+        expected = "false" if compose_path == "compose.yaml" else f"${{{flag}:-false}}"
+        assert runtime["environment"][flag] == expected
+        if compose_path != "compose.yaml":
+            assert services["api"]["environment"][flag] == expected
     (token,) = runtime["volumes"]
     assert token["type"] == "bind"
     assert token["target"] == TOKEN_MOUNT

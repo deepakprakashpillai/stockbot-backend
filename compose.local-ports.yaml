@@ -1,0 +1,10 @@
+# Local-only: expose the database and Redis on this Mac (loopback only) so the backend
+# can run from the project's .venv with the private .env. Use with:
+#   docker compose -f compose.yaml -f compose.local-ports.yaml up -d postgres redis
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"

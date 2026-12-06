@@ -1,7 +1,9 @@
 """Draft/version HTTP atomicity on disposable PostgreSQL, never a live trial."""
 
+import asyncio
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, time, timedelta
+from unittest.mock import AsyncMock
 from uuid import UUID
 
 import pytest
@@ -11,10 +13,11 @@ from app.db.models.live import LivePolicy, LivePolicyInstrument, LiveTrialComman
 from app.domain.live.policies import PolicyKind
 from app.domain.live.values import canonical_hash
 from app.domain.model2.market import EXCHANGE_ZONE
+from app.infrastructure.live.option_preparation import collect_option_preparation
 from app.infrastructure.live.option_preparation_store import save_option_preparation
 from app.infrastructure.live.option_runtime import OptionRuntime
 from tests.live.test_option_api_postgres import db_client
-from tests.live.test_option_preparation_postgres import collection
+from tests.live.test_option_preparation import Broker
 from tests.live.test_option_strategy_postgres import journal_event, prepare_lease
 
 HEADERS = {"Origin": "http://localhost:5173", "Idempotency-Key": "version-once"}
@@ -77,16 +80,55 @@ def test_versions_have_durable_retries_and_owner_scoped_readback(postgres_factor
         )
 
 
+class EverySessionBroker(Broker):
+    """Controlled provider whose every date is a normal session, so no weekday is special."""
+
+    async def market_timings(self, day):
+        opened = datetime.combine(day, time(9, 15), EXCHANGE_ZONE)
+        closed = datetime.combine(day, time(15, 30), EXCHANGE_ZONE)
+        return [
+            {
+                "exchange": self.segment,
+                "start_time": int(opened.timestamp() * 1000),
+                "end_time": int(closed.timestamp() * 1000),
+            }
+        ]
+
+
+def dated_collection(monkeypatch, session_day, expiry):
+    """Controlled preparation whose weekly expiry is relative to the database clock.
+
+    Fixed calendar dates would silently age out; the weekly and monthly listings
+    below follow the supplied dates so the calendar stays internally consistent.
+    """
+    monkeypatch.setattr("app.infrastructure.live.option_preparation.asyncio.sleep", AsyncMock())
+    market = EverySessionBroker()
+    dates = {"2026-12-01": expiry, "2026-12-29": expiry + timedelta(days=28)}
+    for row in market.rows:
+        row["expiry"] = dates[row["expiry"]].isoformat()
+    clock = datetime.combine(session_day, time(8), EXCHANGE_ZONE)
+    return asyncio.run(
+        collect_option_preparation(
+            market, market.profile(), session_date=session_day, clock=lambda: clock
+        )
+    )
+
+
 def draft_inputs(factory, monkeypatch, shadow, *, current_day=False):
     """Owned version, saved preparation and four approved policies; no draft is posted."""
     install_receipts(factory)
     client = db_client(factory)
     _, version = make_version(client, shadow)
-    collected = collection(monkeypatch)
     with factory.begin() as session:
         now = session.scalar(select(func.clock_timestamp()))
+        today = now.astimezone(EXCHANGE_ZONE).date()
+        # Weekly expiry is tomorrow; a non-current preparation was made yesterday.
+        expiry = today + timedelta(days=1)
+        collected = dated_collection(
+            monkeypatch, today if current_day else today - timedelta(days=1), expiry
+        )
         if current_day:
-            day = now.astimezone(EXCHANGE_ZONE).date()
+            day = today
             collected = replace(
                 collected,
                 session_date=day,
@@ -133,7 +175,7 @@ def draft_inputs(factory, monkeypatch, shadow, *, current_day=False):
         body = {
             "algorithm_version_id": version["id"],
             "preparation_id": str(prep.id),
-            "expiry": "2026-12-01",
+            "expiry": expiry.isoformat(),
             "starting_capital": "500000",
             "feature_policy_id": str(policies[PolicyKind.FEATURE].id),
             "calendar_policy_id": str(policies[PolicyKind.CALENDAR].id),
@@ -239,7 +281,7 @@ def test_preflight_discovers_exactly_the_policies_draft_creation_accepted(
         "preparation_id": body["preparation_id"],
         "model": "MODEL6",
         "configuration": "6A",
-        "expiry": "2026-12-01",
+        "expiry": body["expiry"],
     }
     response = client.post(
         "/api/v1/option-trials/preflight", json=preflight, headers={"Origin": HEADERS["Origin"]}

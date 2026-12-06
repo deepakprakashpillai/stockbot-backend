@@ -10,6 +10,11 @@ services:
       STOCKBOT_LOCAL_ACCESS_KEY: ${STOCKBOT_LOCAL_ACCESS_KEY:?Set a private access key}
       AUTHENTICATION_REQUIRED: "true"
       MODEL2_ENABLED: ${MODEL2_ENABLED:-false}
+      # Paper trading only. Off unless the server-only env file turns it on.
+      LIVE_DATA_ENABLED: ${LIVE_DATA_ENABLED:-false}
+      LIVE_TRIALS_ENABLED: ${LIVE_TRIALS_ENABLED:-false}
+      LIVE_PAPER_ENABLED: ${LIVE_PAPER_ENABLED:-false}
+      OPTION_MAX_INSTRUMENTS: ${OPTION_MAX_INSTRUMENTS:-32}
       DATABASE_URL: postgresql+psycopg://stockbot:${POSTGRES_PASSWORD:?Set a database password}@postgres:5432/stockbot
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
@@ -49,9 +54,10 @@ services:
       CELERY_RESULT_BACKEND: redis://redis:6379/1
       REALTIME_REDIS_URL: redis://redis:6379/2
       CORS_ORIGINS: '["https://${STOCKBOT_DOMAIN:?Set the HTTPS domain}"]'
-      LIVE_DATA_ENABLED: "false"
-      LIVE_TRIALS_ENABLED: "false"
-      LIVE_PAPER_ENABLED: "false"
+      LIVE_DATA_ENABLED: ${LIVE_DATA_ENABLED:-false}
+      LIVE_TRIALS_ENABLED: ${LIVE_TRIALS_ENABLED:-false}
+      LIVE_PAPER_ENABLED: ${LIVE_PAPER_ENABLED:-false}
+      OPTION_MAX_INSTRUMENTS: ${OPTION_MAX_INSTRUMENTS:-32}
       UPSTOX_TOKEN_FILE: /run/secrets/upstox-token.json
     volumes:
       - type: bind
