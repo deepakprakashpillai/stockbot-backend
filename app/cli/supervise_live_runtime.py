@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import signal
 import sys
 from threading import Event
@@ -29,13 +30,18 @@ def main() -> int:
         command.append("--fixture")
     if args.hold:
         command.append("--hold")
+    # Expanded evaluations include database work; a deployment may allow a longer
+    # bound than the 1-second default before fencing the reducer as hung.
+    hard = float(os.environ.get("STOCKBOT_REDUCER_HARD_SECONDS", "1.0"))
+    if not 0 < hard <= 120:
+        parser.error("STOCKBOT_REDUCER_HARD_SECONDS must be between 0 and 120")
     # A killed child can still own its lease until expiry. Wait once, then recover
     # through the normal fenced startup, which leaves interrupted trials paused.
-    code, reason = supervise(command, stop=stop)
+    code, reason = supervise(command, stop=stop, hard_seconds=hard)
     if reason is not None:
         print(json.dumps({"watchdog": reason}), flush=True)
     if reason in {"REDUCER_TIMEOUT", "HEARTBEAT_TIMEOUT"} and not stop.wait(5.5):
-        code, reason = supervise(command, stop=stop)
+        code, reason = supervise(command, stop=stop, hard_seconds=hard)
         if reason is not None:
             print(json.dumps({"watchdog": reason}), flush=True)
     return 0 if code == 0 else 1

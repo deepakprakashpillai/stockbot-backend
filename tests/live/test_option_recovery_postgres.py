@@ -121,3 +121,73 @@ def test_restart_reconciles_entry_then_recovers_after_thirty_healthy_seconds(
             ).scalar_one()
             == 750
         )
+
+
+def install_session_guard(factory) -> None:
+    """Install the production session-transition trigger (migration 17) in this schema."""
+    from pathlib import Path
+
+    source = (
+        Path(__file__).resolve().parents[2] / "migrations/versions/20261121_17_live_foundation.py"
+    ).read_text()
+    start = source.index("CREATE FUNCTION live_guard_session()")
+    end = source.index("$$ LANGUAGE plpgsql", start) + len("$$ LANGUAGE plpgsql")
+    with factory.begin() as session:
+        session.execute(text(source[start:end]))
+        session.execute(
+            text(
+                "CREATE TRIGGER protect_live_trial_session BEFORE UPDATE ON live_trial_sessions"
+                " FOR EACH ROW EXECUTE FUNCTION live_guard_session()"
+            )
+        )
+
+
+def test_restart_refused_by_the_database_guard_stays_paused_without_failing(
+    postgres_factory,
+):
+    # Production forbids a system restart from moving a paused trial to a new stream
+    # (only an operator RESUME may). The runtime must keep running and leave it paused.
+    factory = postgres_factory
+    trial_id, binding, old_lease, market, basket = put_position(
+        factory, False, await_expiry=False, fill_entry=True
+    )
+    lease = replace(old_lease, stream=uuid4(), epoch=uuid4())
+    with factory.begin() as session:
+        trial = session.get_one(LiveTrialSession, trial_id)
+        trial.state, trial.reason = "PAUSED", "RECOVERY_REQUIRED"
+        trial.revision += 1
+        session.add(
+            LiveStream(
+                id=lease.stream,
+                runtime_epoch=lease.epoch,
+                provider="upstox",
+                started_at=NOW + timedelta(seconds=2),
+                decoder_digest="a" * 64,
+                config_hash="b" * 64,
+                metadata_hash="c" * 64,
+                gap_summary={},
+            )
+        )
+    with factory() as session:
+        before = session.get_one(LiveTrialSession, trial_id)
+        previous_stream, previous_revision = before.current_stream_id, before.revision
+    install_session_guard(factory)
+    runtime = OptionRuntime(factory, lease, market=market)
+    (restart,) = runtime.due(now=NOW + timedelta(seconds=2))
+    runtime.evaluate(
+        input_at(
+            factory,
+            lease,
+            NOW + timedelta(seconds=2),
+            payload=json.loads(restart.payload_json),
+            system_key=restart.system_event_key,
+        )
+    )
+    with factory() as session:
+        after = session.get_one(LiveTrialSession, trial_id)
+        assert (after.state, after.reason) == ("PAUSED", "RECOVERY_REQUIRED")
+        assert after.current_stream_id == previous_stream
+        assert after.revision == previous_revision
+        assert after.checkpoint["position"] is not None
+    # Once handled for this runtime epoch it is not rescheduled in a loop.
+    assert runtime.due(now=NOW + timedelta(seconds=3)) == ()

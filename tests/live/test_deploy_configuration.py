@@ -19,7 +19,8 @@ def test_live_runtime_is_opt_in_and_token_isolated(compose_path: str) -> None:
     assert runtime["command"] == ["python", "-m", "app.cli.supervise_live_runtime"]
     assert runtime["stop_grace_period"] == "12s"
     assert "ports" not in runtime
-    assert "restart" not in runtime
+    # Local runs stay manual; the VPS restarts after a crash (explicit stops still hold).
+    assert runtime.get("restart") == (None if compose_path == "compose.yaml" else "unless-stopped")
     assert runtime["environment"]["UPSTOX_TOKEN_FILE"] == TOKEN_MOUNT
     for flag in ("LIVE_DATA_ENABLED", "LIVE_TRIALS_ENABLED", "LIVE_PAPER_ENABLED"):
         # Local compose hard-codes off; the VPS reads its server-only env file, default off.

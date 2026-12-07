@@ -44,6 +44,8 @@ services:
     profiles: ["live-trials"]
     image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE to a verified image digest}
     command: ["python", "-m", "app.cli.supervise_live_runtime"]
+    # Restart after a crash; an explicit stop (releases) leaves it stopped.
+    restart: unless-stopped
     stop_grace_period: 12s
     environment:
       STOCKBOT_ENV: production
@@ -58,6 +60,7 @@ services:
       LIVE_TRIALS_ENABLED: ${LIVE_TRIALS_ENABLED:-false}
       LIVE_PAPER_ENABLED: ${LIVE_PAPER_ENABLED:-false}
       OPTION_MAX_INSTRUMENTS: ${OPTION_MAX_INSTRUMENTS:-32}
+      STOCKBOT_REDUCER_HARD_SECONDS: ${STOCKBOT_REDUCER_HARD_SECONDS:-1}
       UPSTOX_TOKEN_FILE: /run/secrets/upstox-token.json
     volumes:
       - type: bind

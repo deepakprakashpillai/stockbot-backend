@@ -1,6 +1,7 @@
 """Fan out committed inputs to independent, explicitly registered paper reducers."""
 
 import json
+import logging
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -9,6 +10,7 @@ from types import MappingProxyType
 from uuid import UUID
 
 from sqlalchemy import String, func, or_, select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.application.live.ingestion import PendingInput
@@ -137,6 +139,8 @@ AUTOMATIC_RESTART_REASONS = (
     "CAPTURE_FAILED",
     "OPERATOR_SHUTDOWN",
 )
+
+logger = logging.getLogger(__name__)
 
 
 def require_committed_option_input(session: Session, event: InputEnvelope) -> None:
@@ -695,78 +699,93 @@ class OptionRuntime:
             binding, checkpoint = restore_option_strategy(trial, instance)
             if not binding.fixture_only:
                 capture_identity(session, event)
-            manual = (
-                checkpoint.execution is not None
-                and checkpoint.execution.get("state", {}).get("operator_flatten") is not None
-            )
-            queued_operator = pending_flatten(session, trial.id) is not None
-            preserve_paused = (
-                trial.reason not in AUTOMATIC_RESTART_REASONS or manual or queued_operator
-            )
-            if (
-                trial.reason not in AUTOMATIC_RESTART_REASONS
-                and checkpoint.position is None
-                and not queued_operator
-            ):
-                return
-            adapter = self.adapters.get(binding.adapter_identity)
-            if (adapter is None and not preserve_paused) or binding.fixture_only != (
-                "FIXTURE_ONLY" in event.quality
-            ):
-                raise LiveDomainError("Expanded restart adapter or capture provenance is invalid")
-            # Revalidate current executable identity before authorizing continuation.
-            if not preserve_paused:
-                assert adapter is not None
-                adapter.initialize(binding)
-            execution = OptionExecutionStore(session, trial, binding, checkpoint)
-            execution.reconcile()
-            session.add(LiveSessionStream(session_id=trial.id, stream_id=event.stream_id))
-            session.flush()
-            execution.rebase(event)
-            checkpoint = execution.project(checkpoint).model_copy(
-                update={
-                    "sequence": event.sequence,
-                    "stream_id": event.stream_id,
-                    "runtime_epoch": event.runtime_epoch,
-                    "available_at": event.available_at,
-                }
-            )
-            trial.current_stream_id = event.stream_id
-            trial.cursor = event.sequence
-            trial.checkpoint = checkpoint.body()
-            trial.checkpoint_hash = canonical_hash(trial.checkpoint)
-            trial.state = "PAUSED" if preserve_paused else "RUNNING"
-            trial.reason = (
-                "OPERATOR_PAPER_FLATTEN"
-                if manual
-                else trial.reason
-                if preserve_paused
-                else "OPTION_RECOVERING"
-            )
-            trial.revision += 1
-            number = (
-                session.scalar(
-                    select(func.max(LiveTrialEvent.sequence)).where(
-                        LiveTrialEvent.session_id == trial.id
+            # The database only lets an operator RESUME move a paused trial to a new
+            # stream. If it refuses this automatic continuation, leave the trial
+            # paused for the operator instead of failing the whole runtime.
+            savepoint = session.begin_nested()
+            try:
+                manual = (
+                    checkpoint.execution is not None
+                    and checkpoint.execution.get("state", {}).get("operator_flatten") is not None
+                )
+                queued_operator = pending_flatten(session, trial.id) is not None
+                preserve_paused = (
+                    trial.reason not in AUTOMATIC_RESTART_REASONS or manual or queued_operator
+                )
+                if (
+                    trial.reason not in AUTOMATIC_RESTART_REASONS
+                    and checkpoint.position is None
+                    and not queued_operator
+                ):
+                    return
+                adapter = self.adapters.get(binding.adapter_identity)
+                if (adapter is None and not preserve_paused) or binding.fixture_only != (
+                    "FIXTURE_ONLY" in event.quality
+                ):
+                    raise LiveDomainError(
+                        "Expanded restart adapter or capture provenance is invalid"
+                    )
+                # Revalidate current executable identity before authorizing continuation.
+                if not preserve_paused:
+                    assert adapter is not None
+                    adapter.initialize(binding)
+                execution = OptionExecutionStore(session, trial, binding, checkpoint)
+                execution.reconcile()
+                session.add(LiveSessionStream(session_id=trial.id, stream_id=event.stream_id))
+                session.flush()
+                execution.rebase(event)
+                checkpoint = execution.project(checkpoint).model_copy(
+                    update={
+                        "sequence": event.sequence,
+                        "stream_id": event.stream_id,
+                        "runtime_epoch": event.runtime_epoch,
+                        "available_at": event.available_at,
+                    }
+                )
+                trial.current_stream_id = event.stream_id
+                trial.cursor = event.sequence
+                trial.checkpoint = checkpoint.body()
+                trial.checkpoint_hash = canonical_hash(trial.checkpoint)
+                trial.state = "PAUSED" if preserve_paused else "RUNNING"
+                trial.reason = (
+                    "OPERATOR_PAPER_FLATTEN"
+                    if manual
+                    else trial.reason
+                    if preserve_paused
+                    else "OPTION_RECOVERING"
+                )
+                trial.revision += 1
+                number = (
+                    session.scalar(
+                        select(func.max(LiveTrialEvent.sequence)).where(
+                            LiveTrialEvent.session_id == trial.id
+                        )
+                    )
+                    or 0
+                )
+                session.add(
+                    LiveTrialEvent(
+                        session_id=trial.id,
+                        sequence=number + 1,
+                        event_type="OPTION_RESTART_RECONCILED",
+                        version=CHECKPOINT_VERSION,
+                        payload={
+                            "source_sequence": event.sequence,
+                            "stream_id": str(event.stream_id),
+                            "recovery_policy": execution.state.recovery.version,
+                            "strategy_paused": preserve_paused,
+                        },
                     )
                 )
-                or 0
-            )
-            session.add(
-                LiveTrialEvent(
-                    session_id=trial.id,
-                    sequence=number + 1,
-                    event_type="OPTION_RESTART_RECONCILED",
-                    version=CHECKPOINT_VERSION,
-                    payload={
-                        "source_sequence": event.sequence,
-                        "stream_id": str(event.stream_id),
-                        "recovery_policy": execution.state.recovery.version,
-                        "strategy_paused": preserve_paused,
-                    },
+                session.flush()
+                self._finish_transaction(session)
+            except DBAPIError as exc:
+                if getattr(exc.orig, "sqlstate", None) != "23514":
+                    raise
+                savepoint.rollback()
+                logger.warning(
+                    "Expanded trial %s stays paused until an operator resumes it", trial.id
                 )
-            )
-            self._finish_transaction(session)
 
     def _apply_barrier(self, event: InputEnvelope) -> bool:
         with self.factory.begin() as session:
