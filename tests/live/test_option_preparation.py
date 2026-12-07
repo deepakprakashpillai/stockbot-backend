@@ -176,3 +176,40 @@ def test_daily_preparation_rejects_another_ist_date():
                 market, market.profile(), session_date=DAY - timedelta(days=1), clock=lambda: NOW
             )
         )
+
+
+@pytest.mark.parametrize(
+    ("close", "kind"),
+    [
+        (time(15, 30), "NORMAL"),
+        (time(15, 40), "NORMAL"),  # NSE regular F&O close from 3 Aug 2026
+        (time(15, 45), "NORMAL"),  # NSE regular F&O close from 7 Dec 2026
+        (time(15, 0), "SPECIAL"),
+        (time(13, 0), "SPECIAL"),
+    ],
+)
+def test_regular_derivative_closes_are_normal_sessions(close, kind, fast_preparation):
+    class ExtendedHours(Broker):
+        async def market_timings(self, day):
+            if day.weekday() >= 5:
+                return []
+            opened = datetime.combine(day, time(9, 15), EXCHANGE_ZONE)
+            closed = datetime.combine(day, close, EXCHANGE_ZONE)
+            return [
+                {
+                    "exchange": self.segment,
+                    "start_time": int(opened.timestamp() * 1000),
+                    "end_time": int(closed.timestamp() * 1000),
+                }
+            ]
+
+    market = ExtendedHours(OptionIndex.NIFTY)
+    result = asyncio.run(
+        collect_option_preparation(market, market.profile(), session_date=DAY, clock=lambda: NOW)
+    )
+    session = result.calendar.calendar.session(DAY)
+    assert session is not None and session.kind == kind
+    if kind == "NORMAL":
+        assert (session.opens_at, session.closes_at) == (time(9, 15), time(15, 30))
+    else:
+        assert session.closes_at == close

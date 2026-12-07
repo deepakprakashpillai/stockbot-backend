@@ -23,6 +23,12 @@ from app.infrastructure.live.upstox.metadata import (
 from app.infrastructure.live.upstox.quote_snapshot import quote_price
 from app.infrastructure.live.upstox.rest import UpstoxMarketData
 
+# NSE's regular F&O close moved from 15:30 to 15:40 (3 Aug 2026) and to 15:45
+# (7 Dec 2026); the index and expiring index contracts still stop at 15:30. A day
+# with the regular open, one of these closes and no special-timing notice is a normal
+# session. Saved preparations keep the classification they were made with.
+REGULAR_DERIVATIVE_CLOSES = frozenset({time(15, 30), time(15, 40), time(15, 45)})
+
 
 class OptionMarketProfile(FrozenModel):
     index: OptionIndex
@@ -202,11 +208,16 @@ async def collect_option_preparation(
         normal = (
             len(intervals) == 1
             and opened.time() == time(9, 15)
-            and closed.time() == time(15, 30)
+            and closed.time() in REGULAR_DERIVATIVE_CLOSES
             and not special_notice
         )
+        # A normal session is stored with the 15:30 close that still governs the index
+        # and expiring index contracts; the provider's later F&O close stays in the raw
+        # timing evidence. Other sessions keep the provider's actual times.
         sessions.append(
-            Model2Session(day, "NORMAL" if normal else "SPECIAL", opened.time(), closed.time())
+            Model2Session(day, "NORMAL", time(9, 15), time(15, 30))
+            if normal
+            else Model2Session(day, "SPECIAL", opened.time(), closed.time())
         )
     calendar = OptionCalendar(
         profile.index,
